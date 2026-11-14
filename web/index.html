@@ -54,8 +54,8 @@
           <li><a href="#why" class="desktop-nav-link" data-route="why">なぜ問うの？</a></li>
           <li><a href="#about" class="desktop-nav-link" data-route="about">この場所について</a></li>
           <li>
-            <a href="#inbox" class="desktop-nav-link" data-route="inbox">
-              自分への返事
+            <a href="#me" class="desktop-nav-link" data-route="me">
+              じぶん
               <span id="nav-inbox-badge" class="inbox-badge" hidden aria-label="新着あり">0</span>
             </a>
           </li>
@@ -83,12 +83,10 @@
         <p class="footer-sub">自分で問い、誰かの考えにふれる。答えがひとつに決まらなくても、そこから見えてくるものがある。</p>
       </div>
       <div class="footer-links">
-        <a href="#why" class="footer-link">なぜ問うの？</a>
         <a href="#about" class="footer-link">なんでポストについて</a>
-        <a href="#adults" class="footer-link">大人の方へ</a>
-        <a href="#staff" class="footer-link">運営の方へ</a>
+        <a href="#why" class="footer-link">なぜ問うの？</a>
         <a href="q/" class="footer-link">問いの一覧</a>
-        <a href="#inbox" class="footer-link">自分への返事</a>
+        <a href="#adults" class="footer-link">大人の方へ</a>
         <a href="https://www.mhlw.go.jp/mamorouyokokoro/soudan/sns/" target="_blank" rel="noopener noreferrer" class="footer-link external-link">
           相談窓口一覧（厚生労働省）
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -99,6 +97,7 @@
         </a>
       </div>
     </div>
+    <p class="footer-staff"><a href="#staff">運営の方へ</a></p>
   </footer>
 
   <!-- モバイル用固定下部ナビゲーション -->
@@ -108,7 +107,7 @@
         <svg class="bottom-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 6h16M4 12h16M4 18h10"></path>
         </svg>
-        <span class="bottom-nav-label">みんなの問い</span>
+        <span class="bottom-nav-label">ホーム</span>
       </a>
       <a href="#ask" class="bottom-nav-item bottom-nav-ask" data-bottom-route="ask">
         <svg class="bottom-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -117,15 +116,15 @@
         </svg>
         <span class="bottom-nav-label">問いを書く</span>
       </a>
-      <a href="#inbox" class="bottom-nav-item" data-bottom-route="inbox">
+      <a href="#me" class="bottom-nav-item" data-bottom-route="me">
         <div class="bottom-icon-wrap">
           <svg class="bottom-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-            <polyline points="22,6 12,13 2,6"></polyline>
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path>
           </svg>
           <span id="bottom-inbox-badge" class="bottom-badge" hidden aria-label="未読あり"></span>
         </div>
-        <span class="bottom-nav-label">自分への返事</span>
+        <span class="bottom-nav-label">じぶん</span>
       </a>
     </div>
   </nav>

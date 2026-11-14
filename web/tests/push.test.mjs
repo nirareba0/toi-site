@@ -216,9 +216,10 @@ test("アプリにする（#app）: ルート・手順・LINE の中のブラウ
   await t.test("#app のルートがある", () => {
     assert.deepEqual(resolveRoute("#app"), { type: "route", path: "app", paramId: undefined });
   });
-  await t.test("機種ごとに「置く→アイコンから開く」の2つ。絵はどれもある", () => {
+  await t.test("機種ごとに「置く→アイコンから開く→通知を許可」の3つ。絵はどれもある。答えるのにアプリが要るとは書かない", () => {
     for (const p of PLATFORMS) {
-      assert.equal(INSTALL_STEPS[p].length, 2);
+      assert.equal(INSTALL_STEPS[p].length, 3);
+      for (const s of INSTALL_STEPS[p]) assert.ok(!/答えられます/.test(s.text), s.text);
       for (const s of INSTALL_STEPS[p]) assert.ok(fs.existsSync(path.join(web, s.img)), s.img);
     }
   });
@@ -234,4 +235,23 @@ test("アプリにする（#app）: ルート・手順・LINE の中のブラウ
     assert.equal(externalUrl("https://nirareba0.github.io/toi-site/#app"), "https://nirareba0.github.io/toi-site/?openExternalBrowser=1#app");
     assert.equal(externalUrl("https://nirareba0.github.io/toi-site/?pushtest#app"), "https://nirareba0.github.io/toi-site/?pushtest=&openExternalBrowser=1#app");
   });
+});
+
+test("答えたあとの「知らせを受け取る」: ブラウザは #app、アプリは #notify、届く端末には出さない", async () => {
+  const { noticeAsk, markHasNotes, hasNotes } = await import("../js/push.mjs");
+  assert.equal(noticeAsk({ standalone: false, permission: "default", shared: true }).href, "#app");
+  assert.equal(noticeAsk({ standalone: true, permission: "default", shared: false }).href, "#notify");
+  assert.equal(noticeAsk({ standalone: true, permission: "granted" }), null);
+  assert.equal(noticeAsk({ standalone: false, permission: "granted" }), null);
+  assert.equal(noticeAsk({ standalone: true, permission: "denied" }), null);
+  // ブラウザで通知を止めてあっても案内は出す（iPhone のアプリは別に聞ける。Android は置いた先の画面に、端末の設定で許可する案内が出る）
+  assert.equal(noticeAsk({ standalone: false, permission: "denied" }).href, "#app");
+  assert.match(noticeAsk({ shared: true }).title, /載ったら/);
+  assert.match(noticeAsk({ shared: false }).title, /次の問い/);
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(hasNotes(storage), false);
+  markHasNotes(storage);
+  assert.equal(hasNotes(storage), true);
+  assert.equal(hasNotes(null), false);
 });

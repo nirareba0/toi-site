@@ -49,18 +49,47 @@ export const TUTORIAL = {
 };
 export const PLATFORMS = Object.keys(TUTORIAL);
 
-// アプリにする（#app）。ホーム画面に置いてアイコンから開けば、旗が無くても答える欄・今日の問い・ノート・通知が出る（isStandalone）。
-// この案内は旗に関係なく、だれにでも出す（2026-11-04 本人「アプリを作るように導線整えたい」）
+// 知らせを受け取る（#app）。答える・読む・ノートはブラウザのままできる。ホーム画面に置くのは、知らせ（通知）を受け取るため
+// （2026-11-14 本人「Webで回答するまではできて、その通知を受け取るにはアプリ化の案内をする」）。
+// 置いてアイコンから開くと、旗が無くても通知の操作が出る（isStandalone）。この案内は旗に関係なく、だれにでも出す
 export const INSTALL_STEPS = {
   ios: [
     { img: "assets/tut-ios-add.svg", title: "ホーム画面に置く", text: "Safari で開き、下の共有ボタン（□↑）→「ホーム画面に追加」→「追加」。" },
-    { img: "assets/tut-open.svg", title: "アイコンから開く", text: "置いた「なんでポスト」のアイコンから開くと、問いに答えられます。" },
+    { img: "assets/tut-open.svg", title: "アイコンから開く", text: "ホーム画面にできた「なんでポスト」のアイコンから開きます。Safari のままだと通知は届きません。" },
+    { img: "assets/tut-allow.svg", title: "通知を許可する", text: "開くと出る「通知を受け取る」を押し、「許可」を選びます。" },
   ],
   android: [
     { img: "assets/tut-android-add.svg", title: "ホーム画面に置く", text: "Chrome で開き、右上の「︙」→「ホーム画面に追加」（「アプリをインストール」のことも）。" },
-    { img: "assets/tut-open.svg", title: "アイコンから開く", text: "置いた「なんでポスト」のアイコンから開くと、問いに答えられます。" },
+    { img: "assets/tut-open.svg", title: "アイコンから開く", text: "ホーム画面にできた「なんでポスト」のアイコンから開きます。" },
+    { img: "assets/tut-allow.svg", title: "通知を許可する", text: "開くと出る「通知を受け取る」を押し、「許可」を選びます。" },
   ],
 };
+
+// この端末（ブラウザ）で答えを書いたことがあるか。iPhone の Safari からアプリへ引き継ぐ番号を出すかどうかに使う（中身は持たない）
+export const HAS_NOTES_KEY = "toi.has_notes";
+export function markHasNotes(storage) {
+  try { storage?.setItem(HAS_NOTES_KEY, "1"); } catch { /* 使えない */ }
+}
+export function hasNotes(storage) {
+  try { return storage?.getItem(HAS_NOTES_KEY) === "1"; } catch { return false; }
+}
+
+// 答えたあとに出す「知らせを受け取る」の案内。答える前には頼まない（何が届くのか分かってから聞く）。
+//   null … 出さない（もう届く／この端末では受け取れない）
+//   { href: "#notify" } … ホーム画面のアプリで、まだ許可していない
+//   { href: "#app" } … ブラウザ。ホーム画面に置く手順へ
+export function noticeAsk({ standalone = false, permission = "default", shared = false } = {}) {
+  if (permission === "granted") return null;
+  if (standalone && permission === "denied") return null;
+  return {
+    href: standalone ? "#notify" : "#app",
+    title: shared ? "載ったら、スマホに知らせます" : "次の問いが届いたら、スマホに知らせます",
+    text: standalone
+      ? "通知を許可すると届きます。通知に、問いや答えの中身は出ません。"
+      : "ホーム画面に「なんでポスト」を置くと届きます。置かなくても、このまま読めて、答えられます。",
+    button: "知らせを受け取る",
+  };
+}
 
 // LINE・Instagram・Facebook の中のブラウザ。ここからはホーム画面に置けない
 export const isInAppBrowser = (ua = "") => /\bLine\/|Instagram|FBAN|FBAV/i.test(ua);
@@ -200,7 +229,7 @@ export const normalizeHandoffCode = (input) => String(input ?? "").normalize("NF
 export const isHandoffCode = (input) => /^\d{8}$/.test(normalizeHandoffCode(input));
 
 export const HANDOFF_REASON_TEXT = {
-  code: "番号がちがうか、15分を過ぎています。Safari で番号を出し直してください。",
+  code: "番号がちがうか、15分を過ぎています。書いたときの画面で番号を出し直してください。",
   tries: "何度もまちがえたので、15分ほど待ってからもう一度入れてください。",
   busy: "いま混み合っています。少し待ってからもう一度入れてください。",
 };

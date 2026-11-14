@@ -303,3 +303,25 @@ test('iPhone の引き継ぎ: Safari で書いたノートもアプリで読め�
   await admin('update answers set approved = true where id = (select answer_id from app_notes where id = $1)', [note_id]);
   assert.deepEqual(await outbox(), [[EP('e'), 'published']]);
 });
+
+test('引き継ぎ: ブラウザで選んだ届き方と今日の問いが、アプリを開いたときに移る。もとのブラウザの印には届けなくなる', async () => {
+  await resetRate();
+  const S = H('a').replace(/a$/, '1'), P = H('b').replace(/b$/, '2');
+  await question();
+  const before = await rpc('app_set_prefs($1, $2, $3)', [S, 'daily', null]);
+  assert.equal(before.prefs.chosen, true);
+  assert.ok(before.question?.id);
+  // 結ぶ前は、アプリの側は何も選んでいない
+  assert.equal((await rpc('app_today($1)', [P])).prefs.chosen, false);
+  const { code } = (await anon('select push_handoff_make($1) as r', [S]))[0].r;
+  assert.equal((await anon('select push_handoff_take($1, $2) as r', [code, P]))[0].r.ok, true);
+  const after = await rpc('app_today($1)', [P]);
+  assert.equal(after.prefs.chosen, true);
+  assert.equal(after.prefs.frequency, 'daily');
+  assert.equal(after.question?.id, before.question.id);
+  assert.equal((await admin('select frequency from app_devices where client_hash = $1', [S]))[0].frequency, 'pull');
+  // アプリの側で選び直したあとは、上書きしない
+  await rpc('app_set_prefs($1, $2, $3)', [P, 'weekly', null]);
+  await admin(`update app_devices set frequency = 'daily' where client_hash = $1`, [S]);
+  assert.equal((await rpc('app_today($1)', [P])).prefs.frequency, 'weekly');
+});

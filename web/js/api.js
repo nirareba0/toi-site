@@ -373,3 +373,18 @@ export async function postQuestion({ id, body, nickname = "", theme_id = null })
     throw error;
   }
 }
+
+/**
+ * ホームのカードに出す、返事の出だし（公開中の返事を古い順に。問いごとの最初の1つを画面側で選ぶ）
+ * @returns {Promise<Array<{question_id: string, body: string, responder_role: string}>>}
+ */
+export async function listReplySnippets() {
+  if (!sb) return [];
+  const { data, error } = await sb
+    .from("public_answers")
+    .select("question_id, body, responder_role, created_at")
+    .order("created_at", { ascending: true })
+    .limit(1000);
+  if (error) throw error;
+  return data || [];
+}

@@ -19,3 +19,6 @@ web/sitemap.xml
 # 導入動画: 字体（README の手順で取る）と書き出し先
 design/intro-video/fonts/*.ttf
 design/intro-video/out/
+
+# Agy の確かめの試しの結果（投稿の本文を含む。Git に入れない）
+scripts/agy-review/out/

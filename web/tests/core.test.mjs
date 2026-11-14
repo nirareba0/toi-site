@@ -360,3 +360,8 @@ test("8. 運営リンク (activeSiteLinks)", async (t) => {
     assert.deepEqual(resolveRoute("#adults"), { type: "route", path: "adults", paramId: undefined });
   });
 });
+
+test("じぶん（#me）のルートがある。下に何か付いたら見つからない扱い", () => {
+  assert.deepEqual(resolveRoute("#me"), { type: "route", path: "me", paramId: undefined });
+  assert.equal(resolveRoute("#me/x").type, "not_found");
+});

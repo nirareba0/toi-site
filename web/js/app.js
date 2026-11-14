@@ -54,7 +54,8 @@ import {
   staffStatus,
   staffQueue,
   staffDecide,
-  staffLeave
+  staffLeave,
+  listReplySnippets
 } from "./api.js";
 import {
   loadStaffToken, forgetStaffToken, formatPairCode, pairSql, untilText, flagChips, FLAG_INFO, originText, postedText, badgeText,
@@ -69,13 +70,25 @@ import { lineReady, watchUrl, watchRequest, viewRequest, lineIdToken, lineIdToke
 import {
   PUSH_TEST_KEY, pushReady, manifestFor, TUTORIAL, PLATFORMS, PLATFORM_LABELS, STATE_TEXT, HANDOFF_REASON_TEXT,
   platformOf, isIos, isStandalone, pushState, turnOn, turnOff, setQuestions,
-  formatHandoffCode, isHandoffCode, INSTALL_STEPS, isInAppBrowser, externalUrl
+  formatHandoffCode, isHandoffCode, INSTALL_STEPS, isInAppBrowser, externalUrl, markHasNotes, hasNotes, noticeAsk
 } from "./push.mjs";
 
-// スマホへの通知（push.mjs）。試しのあいだは ?pushtest で開いた端末と、ホーム画面のアイコンから開いたときだけ（PUSH_PUBLIC）
+// 答える・今日の問い・ノートは、ブラウザで開いただけの人にも出す（2026-11-14 本人「Webで回答するまではできて、その通知を受け取るにはアプリ化の案内をする」）。
+// pushOn が握るのは「通知の操作（#notify）を出すか」だけ。試しのあいだは ?pushtest で開いた端末と、ホーム画面のアイコンから開いたときだけ（PUSH_PUBLIC）。
+// それ以外の人が通知を受け取ろうとしたら、ホーム画面に置く案内（#app）へ送る
 let safeStorage = null;
 try { safeStorage = window.localStorage; } catch { /* 使えない */ }
 const pushOn = pushReady({ search: location.search, storage: safeStorage, standalone: isStandalone(window) });
+// 通知を頼む先（アプリなら通知の画面、ブラウザならホーム画面に置く案内）
+const noticeHref = pushOn ? "#notify" : "#app";
+// Android の Chrome が出す「ホーム画面に置けます」の合図。取っておき、#app のボタンで出す（勝手には出さない）
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  if (currentRenderedRoute === "app") renderApp();
+});
+window.addEventListener("appinstalled", () => { installPrompt = null; });
 // 試しの端末では、ホーム画面に置いたアイコンも ?pushtest つきで開くように manifest を差し替える
 document.querySelector('link[rel="manifest"]')?.setAttribute("href", manifestFor(pushOn));
 
@@ -139,6 +152,15 @@ function escapeHtml(str) {
  * ナビゲーションバーの未読バッジ & アクティブ状態更新
  * @param {string} currentRoute
  */
+// 下のタブは3つ（ホーム・問いを書く・じぶん）。行き先がどのタブに属すか
+const ME_ROUTES = ["me", "inbox", "notes", "today", "notify", "app", "receipt"];
+function navGroup(route) {
+  const head = String(route || "home").split("/")[0].split("?")[0];
+  if (head === "question" || head === "home" || head === "") return "home";
+  if (ME_ROUTES.includes(head)) return "me";
+  return head;
+}
+
 function updateNavigation(currentRoute) {
   const localQuestions = loadMyQuestions(localStorage);
   const seenIds = loadSeenAnswerIds(localStorage);
@@ -161,7 +183,7 @@ function updateNavigation(currentRoute) {
   // デスクトップナビ
   document.querySelectorAll(".desktop-nav-link").forEach(link => {
     const route = link.getAttribute("data-route");
-    if (route === currentRoute || (currentRoute.startsWith("question/") && route === "home")) {
+    if (route === navGroup(currentRoute)) {
       link.classList.add("active");
     } else {
       link.classList.remove("active");
@@ -171,7 +193,7 @@ function updateNavigation(currentRoute) {
   // モバイル下部ナビ
   document.querySelectorAll(".bottom-nav-item").forEach(item => {
     const route = item.getAttribute("data-bottom-route");
-    if (route === currentRoute || (currentRoute.startsWith("question/") && route === "home")) {
+    if (route === navGroup(currentRoute)) {
       item.classList.add("active");
     } else {
       item.classList.remove("active");
@@ -199,10 +221,17 @@ async function syncData() {
     }
 
     // 公開問い一覧
-    const questions = await listQuestions({
-      theme: state.selectedThemeId === "all" ? null : state.selectedThemeId
-    });
+    // ぜんぶ読む（ジャンルは手元で絞る。きょうの1問が、絞り込みや件数で人によって変わらないように）
+    const questions = await listQuestions({ limit: 500 });
     state.publicQuestions = questions;
+    // ホームのカードに出す、返事の出だし（問いごとに最初の1つ）
+    try {
+      const snips = new Map();
+      for (const a of await listReplySnippets()) if (!snips.has(a.question_id)) snips.set(a.question_id, a);
+      state.replySnips = snips;
+    } catch (e) {
+      console.error(e);
+    }
 
     // ローカル投稿のステータス同期
     const localQuestions = loadMyQuestions(localStorage);
@@ -221,214 +250,176 @@ async function syncData() {
    各画面のレンダラー
    ========================================================================== */
 
+// ホームに一度に出す件数（「もっと見る」で増やす）
+const HOME_ANSWERED_STEP = 8;
+const HOME_WAITING_STEP = 6;
+let homeAnsweredShown = HOME_ANSWERED_STEP;
+let homeWaitingShown = HOME_WAITING_STEP;
+// 「答える」から問いのページへ来たら、答える欄まで進める
+let jumpToAnswer = false;
+
+/** ジャンルで絞った問い（きょうの1問には使わない） */
+function themedQuestions() {
+  return state.selectedThemeId === "all"
+    ? state.publicQuestions
+    : state.publicQuestions.filter(q => q.theme_id === state.selectedThemeId);
+}
+
+/** 返事の出だし（ホームのカードに2行ぶん） */
+function replySnippet(questionId) {
+  const r = state.replySnips?.get(questionId);
+  if (!r) return "";
+  const text = String(r.body ?? "").replace(/\s+/g, " ").trim();
+  return text.length > 64 ? `${text.slice(0, 64)}…` : text;
+}
+
 /**
- * 1. ホーム画面 (#home)
- * @param {boolean} [shouldFocusHeading=true]
+ * 1. ホーム (#home)
+ * 上から: きょうの1問 → 大人の返事がある問い → あなたの答えを待っている問い → なんでポストって？
+ * （設計: AIOS core/projects/toi-corner/specs/ux-rebuild-20261114.md §2-2）
  */
 function renderHome(shouldFocusHeading = true) {
-  const currentSpotlight =
-    state.publicQuestions.length > 0
-      ? state.publicQuestions[state.spotlightIndex % state.publicQuestions.length]
-      : null;
+  const lead = firstQuestion();
+  const leadCount = Number(lead?.answer_count || 0);
+  const list = themedQuestions();
+  const answered = list.filter(q => Number(q.answer_count || 0) > 0);
+  const waiting = list.filter(q => Number(q.answer_count || 0) === 0);
 
   mainContainer.innerHTML = `
-    ${pushOn && state.isConfigured ? `<section id="home-today" class="home-today" aria-label="今日の問い" hidden></section>` : ""}
-    ${!pushOn ? `
-    <section class="home-today home-app" aria-label="アプリにする">
-      <p class="home-today-eyebrow">アプリにする</p>
-      <p class="home-today-body">問いに答えるのは、アプリから。</p>
-      <p class="notify-text">ホーム画面に置くと、問いに答えて自分だけのノートに残せます。名前もメールもいりません。</p>
-      <a href="#app" class="btn btn-primary btn-sm">アプリにする</a>
-    </section>` : ""}
-    <div class="home-desktop-grid">
-      <!-- 左カラム: コンパクトヒーロー -->
-      <section class="home-hero" aria-labelledby="home-heading">
-        <div class="home-motif-wrapper" aria-hidden="true">
-          <div class="paper-snippets-motif">
-            <span class="motif-shape-paper">？</span>
-            <span class="motif-shape-quote">“</span>
-            <span class="motif-shape-sparkle"></span>
-          </div>
+    <div class="home-wrap">
+      ${!state.isConfigured ? `
+        <div class="card p-lg" style="text-align: center; border-style: dashed;">
+          <h1 id="home-heading" tabindex="-1" style="font-size: 1.0625rem; font-weight: 700; color: var(--color-vivid-blue); margin-bottom: 8px;">設定が未完了です</h1>
+          <p style="font-size: 0.875rem; line-height: 1.6;">Supabase の接続情報が設定されていません。<br>
+            <code>web/js/config.example.js</code> を <code>web/js/config.js</code> にコピーし、URL と anon key を設定してください。</p>
+        </div>` : lead ? `
+      <section class="home-lead" aria-labelledby="home-heading">
+        <p class="home-lead-label">きょうの1問</p>
+        <h1 id="home-heading" class="home-lead-question" tabindex="-1">${escapeHtml(lead.body)}</h1>
+        <div class="home-lead-actions">
+          <a href="#question/${escapeHtml(lead.id)}" class="btn btn-primary home-lead-answer" data-jump-answer>答える</a>
+          <a href="#question/${escapeHtml(lead.id)}" class="home-lead-read">${leadCount > 0 ? `大人の返事を読む（${leadCount}件）` : "この問いのページへ"}</a>
         </div>
+        <p id="home-today" class="home-lead-mine" hidden></p>
+      </section>` : `
+      <section class="home-lead" aria-labelledby="home-heading">
+        <h1 id="home-heading" class="home-lead-question" tabindex="-1">なんでポスト</h1>
+        <p class="home-lead-mine">問いを読み込めませんでした。少し待ってから、もう一度開いてください。</p>
+      </section>`}
 
-        <h1 id="home-heading" class="home-h1" tabindex="-1" aria-label="問いは、世界の見方をふやす。">
-          <span class="home-h1-line">問いは、</span>
-          <span class="home-h1-line">世界の見方をふやす。</span>
-        </h1>
-        <p class="home-subtitle">自分で問い、誰かの考えにふれる。答えがひとつに決まらなくても、そこから見えてくるものがある。</p>
+      ${state.isConfigured ? `
+      <div class="topic-filter-tabs" role="group" aria-label="ジャンルで絞り込み">
+        <button type="button" class="filter-tab-btn ${state.selectedThemeId === "all" ? "active" : ""}"
+                aria-pressed="${state.selectedThemeId === "all"}" data-theme="all">すべて</button>
+        ${state.themes.map(theme => `
+          <button type="button" class="filter-tab-btn ${state.selectedThemeId === theme.id ? "active" : ""}"
+                  aria-pressed="${state.selectedThemeId === theme.id}" data-theme="${escapeHtml(theme.id)}">${escapeHtml(theme.label)}</button>`).join("")}
+      </div>
 
-        <div class="home-cta-row">
-          <a href="#ask" class="btn btn-primary home-cta-primary">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 20h9"></path>
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-            </svg>
-            問いを書く
-          </a>
-          <a href="#question-list-title" class="home-cta-secondary" id="anchor-read-first">まずは読んでみる</a>
+      <section class="home-section" aria-labelledby="question-list-title">
+        <h2 id="question-list-title" class="home-section-title">大人の返事がある問い</h2>
+        ${answered.length === 0 ? `<p class="home-empty">このジャンルには、まだ返事のある問いがありません。</p>` : `
+        <div class="replied-list">
+          ${answered.slice(0, homeAnsweredShown).map(q => `
+            <a href="#question/${escapeHtml(q.id)}" class="replied-card">
+              <h3 class="replied-question">${escapeHtml(q.body)}</h3>
+              ${replySnippet(q.id) ? `<p class="replied-snippet">${escapeHtml(replySnippet(q.id))}</p>` : ""}
+              <span class="replied-meta">${escapeHtml(q.theme_label || "")}${q.theme_label ? "・" : ""}返事 ${Number(q.answer_count)}件</span>
+            </a>`).join("")}
         </div>
-
-        <!-- スポットライト（承認済みの公開問いのみ循環表示） -->
-        ${currentSpotlight ? `
-          <div class="spotlight-box" id="spotlight-container" aria-label="ピックアップされた問い">
-            <div class="spotlight-header">
-              <span class="spotlight-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                </svg>
-                ひらいた問い
-              </span>
-              <button type="button" id="btn-cycle-spotlight" class="btn-cycle-spotlight" aria-label="別の問いをひらく">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-                </svg>
-                別の問いをひらく
-              </button>
-            </div>
-            <a href="#question/${currentSpotlight.id}" class="spotlight-body-link">${escapeHtml(currentSpotlight.body)}</a>
-            <div class="spotlight-footer">
-              <span>投稿: ${escapeHtml(currentSpotlight.nickname || DEFAULT_NICKNAME)}</span>
-              <span>•</span>
-              <span>${escapeHtml(currentSpotlight.theme_label || "未分類")}</span>
-              <span>•</span>
-              <span class="reply-count-has-replies">${Number(currentSpotlight.answer_count) > 0 ? `返事 ${currentSpotlight.answer_count}件` : "返事待ち"}</span>
-            </div>
-          </div>
-        ` : ""}
+        ${answered.length > homeAnsweredShown ? `<button type="button" class="btn btn-secondary btn-block home-more" id="btn-more-answered">もっと見る（あと ${answered.length - homeAnsweredShown} 件）</button>` : ""}`}
       </section>
 
-      <!-- 右カラム: 問い一覧 -->
-      <section class="question-list-section" aria-labelledby="question-list-title">
-        <div class="list-header-row">
-          <div class="list-title-wrap">
-            <h2 id="question-list-title" class="list-section-title">みんなの問い</h2>
-          </div>
-
-          <!-- テーマフィルター -->
-          <div class="topic-filter-tabs" role="group" aria-label="テーマで絞り込み">
-            <button type="button" 
-                    class="filter-tab-btn ${state.selectedThemeId === 'all' ? 'active' : ''}" 
-                    aria-pressed="${state.selectedThemeId === 'all'}" 
-                    data-theme="all">
-              すべて
-            </button>
-            ${state.themes.map(theme => `
-              <button type="button" 
-                      class="filter-tab-btn ${state.selectedThemeId === theme.id ? 'active' : ''}" 
-                      aria-pressed="${state.selectedThemeId === theme.id}" 
-                      data-theme="${theme.id}">
-                ${escapeHtml(theme.label)}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- 問いカード一覧 -->
-        <div class="questions-container" id="questions-list" role="feed" aria-label="公開された問い一覧">
-          ${!state.isConfigured ? `
-            <div class="card p-lg" style="text-align: center; border-style: dashed;">
-              <h3 style="font-size: 1.0625rem; font-weight: 700; color: var(--color-vivid-blue); margin-bottom: 8px;">設定が未完了です</h3>
-              <p style="font-size: 0.875rem; color: var(--color-body); margin-bottom: 12px; line-height: 1.6;">
-                Supabase の接続情報が設定されていません。<br>
-                <code>web/js/config.example.js</code> を <code>web/js/config.js</code> にコピーし、URL と anon key を設定してください。
-              </p>
-              <p style="font-size: 0.8125rem; color: var(--color-body-muted);">
-                設定が完了すると、承認された問いと返事がここに表示されます。
-              </p>
-            </div>
-          ` : state.publicQuestions.length === 0 ? `
-            <div class="card p-md" style="text-align: center; color: var(--color-body-muted);">
-              該当するテーマの問いはまだありません。
-            </div>
-          ` : state.publicQuestions.map(q => {
-            const answerCount = Number(q.answer_count || 0);
-            return `
-              <article class="question-card" data-question-id="${q.id}">
-                <a href="#question/${q.id}" class="question-card-link" style="text-decoration: none; color: inherit;">
-                  <div class="question-card-meta">
-                    <span class="badge badge-topic">${escapeHtml(q.theme_label || "未分類")}</span>
-                    ${q.credit ? '<span class="badge badge-credit">ポッドキャストの問い</span>' : ""}
-                    <span class="question-card-author">${escapeHtml(q.nickname || DEFAULT_NICKNAME)}</span>
-                  </div>
-                  <h3 class="question-card-body">${escapeHtml(q.body)}</h3>
-                  <div class="question-card-footer">
-                    <span class="reply-count-tag ${answerCount > 0 ? 'reply-count-has-replies' : ''}">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                      </svg>
-                      ${answerCount > 0 ? `返事 ${answerCount}件` : "返事を待っています"}
-                    </span>
-                    <span class="card-read-more" style="color: var(--color-vivid-blue); font-weight: 600; font-size: 0.75rem;">
-                      読む →
-                    </span>
-                  </div>
-                </a>
-              </article>
-            `;
-          }).join('')}
-        </div>
+      <section class="home-section" aria-labelledby="waiting-title">
+        <h2 id="waiting-title" class="home-section-title">あなたの答えを待っている問い</h2>
+        ${waiting.length === 0 ? `<p class="home-empty">このジャンルの問いには、どれも返事が付いています。</p>` : `
+        <ul class="waiting-list">
+          ${waiting.slice(0, homeWaitingShown).map(q => `
+            <li><a href="#question/${escapeHtml(q.id)}" class="waiting-row" data-jump-answer>
+              <span class="waiting-question">${escapeHtml(q.body)}</span>
+              <span class="waiting-go">答えてみる</span>
+            </a></li>`).join("")}
+        </ul>
+        ${waiting.length > homeWaitingShown ? `<button type="button" class="btn btn-secondary btn-block home-more" id="btn-more-waiting">もっと見る（あと ${waiting.length - homeWaitingShown} 件）</button>` : ""}`}
       </section>
+
+      <section class="home-about" aria-labelledby="home-about-title">
+        <h2 id="home-about-title" class="home-about-title">問いは、世界の見方をふやす。</h2>
+        <p class="home-about-text">「なんで？」を入れると、親でも先生でもない地域の大人から返事が届きます。名前は出ません。答えがひとつに決まらなくても、そこから見えてくるものがある。</p>
+        <div class="home-about-actions">
+          <a href="#ask" class="btn btn-primary">問いを書く</a>
+          <a href="#about" class="home-lead-read">なんでポストについて</a>
+        </div>
+      </section>` : ""}
     </div>
   `;
 
-  if (shouldFocusHeading) {
-    const h1 = document.getElementById("home-heading");
-    if (h1) h1.focus();
-  }
+  if (shouldFocusHeading) document.getElementById("home-heading")?.focus();
 
   fillHomeToday();
 
-  // スポットライト切り替え
-  const cycleBtn = document.getElementById("btn-cycle-spotlight");
-  if (cycleBtn) {
-    cycleBtn.addEventListener("click", () => {
-      if (state.publicQuestions.length > 0) {
-        state.spotlightIndex = (state.spotlightIndex + 1) % state.publicQuestions.length;
-        renderHome(false);
-        const spotlightBox = document.getElementById("spotlight-container");
-        if (spotlightBox) {
-          spotlightBox.classList.add("paper-settle-animation");
-        }
-        const current = state.publicQuestions[state.spotlightIndex];
-        announce(`別の問いを開きました: ${current.body}`);
-      }
-    });
-  }
+  mainContainer.querySelectorAll("[data-jump-answer]").forEach(a => {
+    a.addEventListener("click", () => { jumpToAnswer = true; });
+  });
 
-  // スムーススクロール
-  const anchorRead = document.getElementById("anchor-read-first");
-  if (anchorRead) {
-    anchorRead.addEventListener("click", (e) => {
-      e.preventDefault();
-      const listHeading = document.getElementById("question-list-title");
-      if (listHeading) {
-        listHeading.scrollIntoView({ behavior: "smooth" });
-        listHeading.setAttribute("tabindex", "-1");
-        listHeading.focus();
-      }
-    });
-  }
+  document.getElementById("btn-more-answered")?.addEventListener("click", () => {
+    const from = homeAnsweredShown;
+    homeAnsweredShown += HOME_ANSWERED_STEP * 2;
+    renderHome(false);
+    mainContainer.querySelectorAll(".replied-card")[from]?.focus();
+  });
+  document.getElementById("btn-more-waiting")?.addEventListener("click", () => {
+    const from = homeWaitingShown;
+    homeWaitingShown += HOME_WAITING_STEP * 3;
+    renderHome(false);
+    mainContainer.querySelectorAll(".waiting-row")[from]?.focus();
+  });
 
-  // テーマフィルター
+  // ジャンルの絞り込み（手元の一覧を絞るだけ。きょうの1問は変えない）
   document.querySelectorAll(".filter-tab-btn").forEach(btn => {
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", () => {
       const selected = btn.getAttribute("data-theme");
       state.selectedThemeId = selected;
-      if (state.isConfigured) {
-        try {
-          state.publicQuestions = await listQuestions({
-            theme: selected === "all" ? null : selected
-          });
-        } catch (e) {
-          console.error(e);
-        }
-      }
+      homeAnsweredShown = HOME_ANSWERED_STEP;
+      homeWaitingShown = HOME_WAITING_STEP;
       renderHome(false);
-      const activeBtn = document.querySelector(`.filter-tab-btn[data-theme="${selected}"]`);
-      if (activeBtn) activeBtn.focus();
-      announce(`テーマを切り替えました`);
+      document.querySelector(`.filter-tab-btn[data-theme="${selected}"]`)?.focus();
+      announce("ジャンルを切り替えました");
     });
   });
+}
+
+/**
+ * じぶん (#me)
+ * 自分の問いと返事・ノート・今日の問いの届き方・知らせ、の入口を1画面に（設計 §2-4）
+ */
+function renderMe() {
+  const localQuestions = loadMyQuestions(localStorage);
+  const unread = calculateUnreadCount(matchMyQuestions(localQuestions, state.publicQuestions), loadSeenAnswerIds(localStorage));
+  let granted = false;
+  try { granted = window.Notification?.permission === "granted"; } catch { /* 読めない */ }
+  const row = (href, title, text, badge = "") => `
+    <li><a href="${href}" class="me-row">
+      <span class="me-row-main"><span class="me-row-title">${title}${badge}</span><span class="me-row-text">${text}</span></span>
+      <span class="me-row-go" aria-hidden="true">›</span>
+    </a></li>`;
+  mainContainer.innerHTML = `
+    <div class="inbox-container">
+      <div class="inbox-header">
+        <h1 id="me-heading" class="inbox-h1" tabindex="-1">じぶん</h1>
+        <p class="inbox-desc">あなたが書いたものは、この端末で開いたときだけ見えます。名前もメールもいりません。</p>
+      </div>
+      <ul class="me-list">
+        ${row("#inbox", "自分の問いと、届いた返事", localQuestions.length ? `出した問い ${localQuestions.length}件` : "まだ問いを出していません",
+          unread > 0 ? ` <span class="me-badge" aria-label="新しい返事 ${unread}件">${unread}</span>` : "")}
+        ${row("#notes", "ノート", "問いに答えて書いたこと。読めるのはあなただけ")}
+        ${row("#today", "今日の問い", "毎日・週1で届くようにする。ジャンルも選べる")}
+        ${row(noticeHref, "知らせを受け取る", granted ? "この端末に届きます" : "返事や問いが届いたら、スマホに知らせる")}
+      </ul>
+      <p class="notify-note"><a href="#about">なんでポストについて</a>・<a href="#why">なぜ問うの？</a></p>
+    </div>
+  `;
+  document.getElementById("me-heading")?.focus();
 }
 
 /**
@@ -782,10 +773,9 @@ function renderReceipt(questionId) {
           <a href="${watchUrl(questionId)}" class="btn btn-line btn-block">
             返事がきたら LINE で知らせてもらう
           </a>` : ""}
-          ${pushOn ? `
-          <a href="#notify" class="btn btn-outline btn-block">
+          <a href="${noticeHref}" class="btn btn-outline btn-block">
             返事がきたらスマホに知らせてもらう
-          </a>` : ""}
+          </a>
           <a href="#inbox" class="btn btn-primary btn-block">
             自分への返事を見に行く
           </a>
@@ -833,7 +823,7 @@ async function renderInbox() {
         ` : `
           <button type="button" class="btn btn-line btn-sm" id="btn-line-connect" style="margin-top: 12px;">LINE とつなぐ（ほかの端末と同じ一覧にする）</button>
         `) : ""}
-        ${pushOn ? `<p class="inbox-desc"><a href="#notify">返事がきたらスマホに知らせてもらう →</a></p>` : ""}
+        <p class="inbox-desc"><a href="${noticeHref}">返事がきたらスマホに知らせてもらう →</a></p>
       </div>
 
       <div class="inbox-list" id="inbox-questions-list">
@@ -965,8 +955,8 @@ async function syncLineQuestions() {
  * 公式LINE「なんでポスト」に届いた問いへ、トークで答えたもの。LINE でログインした本人だけが読める
  */
 async function renderNotes() {
-  // アプリだけで答える端末（?pushtest）は、この端末のノート（と、LINE でログインしていれば LINE のノート）
-  if (pushOn && isConfigured()) {
+  // この端末（ブラウザ・アプリ）で答えたノート（と、LINE でログインしていれば LINE のノート）
+  if (isConfigured()) {
     await renderAppNotes();
     return;
   }
@@ -1067,7 +1057,7 @@ async function renderNotes() {
 }
 
 /* ==========================================================================
-   アプリだけで答える（standalone.mjs・supabase/app-standalone.sql）。試しのあいだは ?pushtest の端末だけ（pushOn）
+   LINE なしで答える（standalone.mjs・supabase/app-standalone.sql）。ブラウザでもホーム画面のアプリでも、だれにでも出す
    LINE のトークでしていたこと（問いが届く・答える・ノートに残す・みんなに見せる）を、この端末だけでできるようにする
    ========================================================================== */
 
@@ -1250,6 +1240,7 @@ function bindAnswerForm(root, { onNext } = {}) {
     }
     clearInterval(timer);
     clearDraft(safeStorage, questionId);
+    markHasNotes(safeStorage);
     const shared = share && r.share?.ok;
     form.outerHTML = answerDoneHtml(r.note_id, { share, shared, shareReason: r.share?.reason, next: Boolean(onNext) });
     const done = root.querySelector(".answer-done");
@@ -1259,11 +1250,27 @@ function bindAnswerForm(root, { onNext } = {}) {
   });
 }
 
+/** 答えたあとの「知らせを受け取る」の案内（push.mjs の noticeAsk）。答える前には頼まない */
+function noticeAskHtml(shared) {
+  let permission = "default";
+  try { permission = window.Notification?.permission ?? "default"; } catch { /* 読めない */ }
+  const ask = noticeAsk({ standalone: isStandalone(window), permission, shared });
+  if (!ask) return "";
+  return `
+      <div class="notice-ask">
+        <p class="notice-ask-title">${escapeHtml(ask.title)}</p>
+        <p class="notify-text">${escapeHtml(ask.text)}</p>
+        <a href="${ask.href}" class="btn btn-primary btn-sm">${escapeHtml(ask.button)}</a>
+      </div>`;
+}
+
 function answerDoneHtml(noteId, { share, shared, shareReason, next }) {
+  let granted = false;
+  try { granted = window.Notification?.permission === "granted"; } catch { /* 読めない */ }
   return `
     <div class="answer-done paper-settle-animation">
       <h3 class="answer-done-title" tabindex="-1">ノートに残しました</h3>
-      ${shared ? `<p class="notify-text">サイトに送りました。スタッフが確かめてから、その問いの下に「中高生」として載ります（名前は出ません）。${pushOn ? "載ったら、通知を受け取っている端末に知らせます。" : ""}</p>`
+      ${shared ? `<p class="notify-text">サイトに送りました。スタッフが確かめてから、その問いの下に「中高生」として載ります（名前は出ません）。${granted ? "載ったら、この端末に知らせます。" : ""}</p>`
         : share ? `<p class="notify-error" role="alert">サイトには送れませんでした。${escapeHtml(reasonText(shareReason))}</p>`
         : `<p class="notify-text">ほかの人にも読んでほしくなったら「みんなに見せる」を押してね（スタッフが確かめてから、サイトに名前なしで載ります）。</p>`}
       <div class="answer-done-actions">
@@ -1272,6 +1279,7 @@ function answerDoneHtml(noteId, { share, shared, shareReason, next }) {
         <a href="#notes" class="btn btn-secondary btn-sm">ノートを見る</a>
       </div>
       <p class="answer-share-out notify-text" aria-live="polite"></p>
+      ${noticeAskHtml(shared)}
     </div>`;
 }
 
@@ -1313,6 +1321,8 @@ function bindShareButtons(root) {
 
 // 頻度とジャンルを選んでいる途中の値（画面を描き直しても残す）
 let prefsDraft = null;
+// LINE から ?view=notes で来たか（boot で決める。renderAppNotes が LINE のログインまで進めるかに使う）
+let cameForLineNotes = false;
 
 function prefsHtml(prefs, { open }) {
   const draft = prefsDraft ?? { frequency: isFrequency(prefs.frequency) && prefs.chosen ? prefs.frequency : "daily", themes: prefs.themes ?? [] };
@@ -1335,11 +1345,11 @@ function prefsHtml(prefs, { open }) {
     </div>`;
   if (!prefs.chosen) {
     return `
-      <section class="inbox-card notify-box prefs-box" aria-labelledby="prefs-title">
-        <h2 id="prefs-title" class="notify-step-title">はじめに、届き方を選んでね</h2>
+      <details class="inbox-card prefs-box" ${open ? "open" : ""}>
+        <summary class="prefs-summary">毎日1つ、問いが届くようにする</summary>
         <p class="notify-text">あとでいつでも変えられます。</p>
         ${body}
-      </section>`;
+      </details>`;
   }
   return `
     <details class="inbox-card prefs-box" ${open ? "open" : ""}>
@@ -1353,7 +1363,6 @@ function prefsHtml(prefs, { open }) {
  * LINE で問いが届くのと同じ。毎日／週1の端末には、決まった時刻に1つ届く。自分で引くこともできる
  */
 async function renderToday({ data = null, prefsOpen = false, message = "" } = {}) {
-  if (!pushOn) { renderApp(); return; }   // ブラウザで開いた人には、アプリにする案内を出す
   if (!isConfigured()) {
     mainContainer.innerHTML = `
       <div class="inbox-container"><div class="card p-lg text-center">
@@ -1384,7 +1393,10 @@ async function renderToday({ data = null, prefsOpen = false, message = "" } = {}
     document.getElementById("today-heading")?.focus();
     return;
   }
-  const { prefs, question } = data;
+  const { prefs } = data;
+  // まだ届き方を選んでいない人には、設定より先に、きょうの1問（全員同じ）を出す
+  const lead = !data.question && !prefs.chosen ? firstQuestion() : null;
+  const question = data.question ?? (lead ? { id: lead.id, body: lead.body, theme_label: lead.theme_label, answered: false } : null);
   const wantsPush = (prefs.frequency === "daily" || prefs.frequency === "weekly")
     && !(window.Notification && window.Notification.permission === "granted");
 
@@ -1395,7 +1407,6 @@ async function renderToday({ data = null, prefsOpen = false, message = "" } = {}
         <p class="inbox-desc">届いた問いに、思ったことを書いてみて。あなただけのノートに残ります。</p>
       </div>
 
-      ${prefs.chosen ? "" : prefsHtml(prefs, { open: true })}
 
       ${message ? `<p class="notify-error" role="alert">${escapeHtml(message)}</p>` : ""}
 
@@ -1405,7 +1416,7 @@ async function renderToday({ data = null, prefsOpen = false, message = "" } = {}
             <span class="badge badge-topic">${escapeHtml(question.theme_label || "未分類")}</span>
             ${question.answered ? '<span class="badge badge-status-answered">答えた問い</span>' : ""}
           </div>
-          <p class="today-when">${escapeHtml(deliveredText(question))}</p>
+          <p class="today-when">${lead ? "きょうの1問" : escapeHtml(deliveredText(question))}</p>
           <h2 id="today-question" class="question-sheet-h1 today-question">${escapeHtml(question.body)}</h2>
           <p class="today-links"><a href="#question/${escapeHtml(question.id)}">この問いへの大人の返事を読む →</a></p>
         </article>
@@ -1424,9 +1435,9 @@ async function renderToday({ data = null, prefsOpen = false, message = "" } = {}
         </div>
       `}
 
-      ${prefs.chosen ? prefsHtml(prefs, { open: prefsOpen }) : ""}
+      ${prefsHtml(prefs, { open: prefsOpen })}
 
-      ${wantsPush ? `<p class="notify-note"><a href="#notify">問いが届いたら、スマホに知らせてもらう →</a></p>` : ""}
+      ${wantsPush ? `<p class="notify-note"><a href="${noticeHref}">問いが届いたら、スマホに知らせてもらう →</a></p>` : ""}
       <p class="notify-note">答えは、あなたが「みんなに見せる」を選ばないかぎり、だれにも見せません。ここは人が読んでいる場所ではないので、つらいときはページのいちばん下の相談窓口へ。</p>
     </div>
   `;
@@ -1484,7 +1495,22 @@ async function drawToday() {
   if (next.ok) announce("問いを1つ引きました。");
 }
 
-/** ホームのいちばん上の「今日の問い」（アプリを開くと届いている問い） */
+/**
+ * はじめて開いた人（届き方をまだ選んでいない）に見せる、きょうの1問。設定より先に、答えられる問いを出す。
+ * 載っている問いから日替わりで1つ（同じ日はだれにでも同じ問い。館の中の話＝miacis は出さない）
+ */
+function firstQuestion() {
+  const all = state.publicQuestions.filter(q => q && q.id && q.theme_id !== "miacis")
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));   // 読み込みの並びに左右されないように
+  // 大人の返事がある問いから選ぶ（最初の1画面で、問いと「返事を読む」の両方が見える）。無ければぜんぶから
+  const replied = all.filter(q => Number(q.answer_count || 0) > 0);
+  const list = replied.length ? replied : all;
+  if (list.length === 0) return null;
+  const day = Math.floor((Date.now() + 9 * 3600000) / 86400000);   // 日本の日付で切り替える
+  return list[day % list.length];
+}
+
+/** ホームのいちばん上の「今日の問い」（開くと届いている問い。まだ届き方を選んでいない人には、きょうの1問） */
 async function fillHomeToday() {
   const box = document.getElementById("home-today");
   if (!box) return;
@@ -1497,16 +1523,14 @@ async function fillHomeToday() {
   }
   if (!box.isConnected || !data?.prefs) return;
   const q = data.question;
-  box.innerHTML = q ? `
-    <p class="home-today-eyebrow">今日の問い${q.answered ? "（答えた）" : ""}</p>
-    <p class="home-today-body">${escapeHtml(q.body)}</p>
-    <a href="#today" class="btn btn-primary btn-sm">${q.answered ? "もう一度書く・別の問い" : "答える"}</a>
-  ` : `
-    <p class="home-today-eyebrow">今日の問い</p>
-    <p class="home-today-body">${data.prefs.chosen ? "問いを1つ引いて、答えてみる？" : "問いが届くようにしてみる？ 毎日・週1・自分で引く、から選べます。"}</p>
-    <a href="#today" class="btn btn-primary btn-sm">${data.prefs.chosen ? "問いを引く" : "届き方を選ぶ"}</a>
-  `;
-  box.hidden = false;
+  // きょうの1問は全員に同じ。届き方を選んだ人に別の問いが届いていれば、その入口を1行だけ足す
+  if (q && q.id !== firstQuestion()?.id) {
+    box.innerHTML = `<a href="#today">あなたに届いた問い${q.answered ? "（答えた）" : ""}: ${escapeHtml(q.body)} →</a>`;
+    box.hidden = false;
+  } else if (!data.prefs.chosen) {
+    box.innerHTML = `<a href="#today">毎日1つ、届くようにする →</a>`;
+    box.hidden = false;
+  }
 }
 
 /** 自分のノート（この端末で答えたもの）。LINE でログインしていれば、LINE で答えたノートも下に出す */
@@ -1518,7 +1542,16 @@ async function renderAppNotes() {
   } catch (e) {
     console.error(e);
   }
-  const lineToken = lineReady() ? await lineIdTokenIfLoggedIn() : null;
+  // LINE のリッチメニューやトークから「ノート」で来た人は、これまでどおりそのまま LINE でログインして LINE のノートまで出す
+  // （ログインしていなければ LINE のログイン画面へ移り、ここに戻ってくる）。ほかの人には、ボタンを押したときだけ
+  let lineToken = null;
+  if (lineReady()) {
+    try {
+      lineToken = cameForLineNotes ? await lineIdToken() : await lineIdTokenIfLoggedIn();
+    } catch (e) {
+      console.error(e);
+    }
+  }
   let lineNotes = null;
   if (lineToken) {
     try {
@@ -1632,9 +1665,11 @@ function bindDeleteNoteButtons(root, remove) {
   });
 }
 
-/** 下のナビ（スマホ）と上のナビに「今日の問い」「ノート」を足す（旗の端末だけ。旗のない人の見た目は今のまま） */
+/** 下のナビ（スマホ）と上のナビに「今日の問い」「ノート」を足す（ブラウザでも答えられるので、だれにでも出す） */
 function setupAppNav() {
-  if (!pushOn) return;
+  return;   // 2026-11-14: タブは3つにして index.html に直接書いた（あとから足すと、読み込みのときにがたつく）
+  // eslint-disable-next-line no-unreachable
+  if (!isConfigured()) return;
   const bottom = document.querySelector(".bottom-nav-inner");
   if (bottom && !bottom.querySelector('[data-bottom-route="today"]')) {
     const item = (route, label, svg) => {
@@ -1667,6 +1702,23 @@ function setupAppNav() {
  * 6. 問い詳細画面 (#question/:id)
  * @param {string} questionId
  */
+/** 問いのページのいちばん下に出す「つぎの問い」（返事のある別の問いを、いまの問いの次から順に） */
+function nextQuestionHtml(currentId) {
+  const list = state.publicQuestions.filter(q => Number(q.answer_count || 0) > 0 && q.theme_id !== "miacis");
+  if (list.length < 2 && !list.some(q => q.id !== currentId)) return "";
+  const at = list.findIndex(q => q.id === currentId);
+  const next = list[(at + 1) % list.length];
+  if (!next || next.id === currentId) return "";
+  return `
+      <nav class="next-question" aria-label="つぎの問い">
+        <a href="#question/${escapeHtml(next.id)}" class="next-question-link">
+          <span class="next-question-label">つぎの問い</span>
+          <span class="next-question-body">${escapeHtml(next.body)}</span>
+          <span class="next-question-meta">返事 ${Number(next.answer_count)}件 →</span>
+        </a>
+      </nav>`;
+}
+
 async function renderDetail(questionId) {
   mainContainer.innerHTML = `
     <div class="detail-container">
@@ -1761,7 +1813,7 @@ async function renderDetail(questionId) {
                   </div>
                 </div>
                 <div class="reply-body">${escapeHtml(reply.body)}</div>
-                ${lineReady() || pushOn ? `
+                ${isConfigured() ? `
                 <div class="reply-reactions" role="group" aria-label="この返事への反応">
                   ${REACTIONS.map(r => `<button type="button" class="btn btn-outline btn-sm btn-react" data-answer="${escapeHtml(reply.id)}" data-kind="${r.kind}" aria-pressed="${reacted(reply.id, r.kind)}">${r.label}</button>`).join("")}
                 </div>` : ""}
@@ -1771,18 +1823,12 @@ async function renderDetail(questionId) {
         `}
       </section>
 
-      ${pushOn ? `
+      ${isConfigured() ? `
       <section class="answer-section detail-answer" aria-labelledby="answer-title">
         <h2 id="answer-title" class="replies-title">この問いに答える</h2>
         ${answerFormHtml(question.id)}
-      </section>` : `
-      <section class="answer-section detail-answer" aria-labelledby="answer-title">
-        <h2 id="answer-title" class="replies-title">この問いに答える</h2>
-        <div class="inbox-card notify-box">
-          <p class="notify-text">答えるのは、ホーム画面に置いた「なんでポスト」のアプリから。答えは自分だけのノートに残り、「みんなに見せる」を選んだときだけ、名前なしで載ります。</p>
-          <a href="#app" class="btn btn-primary btn-block">アプリにする</a>
-        </div>
-      </section>`}
+      </section>` : ""}
+      ${nextQuestionHtml(question.id)}
     </div>
   `;
 
@@ -1790,6 +1836,12 @@ async function renderDetail(questionId) {
   if (h1) h1.focus();
 
   bindAnswerForm(mainContainer);
+  if (jumpToAnswer) {
+    jumpToAnswer = false;
+    const box = mainContainer.querySelector(".detail-answer");
+    box?.scrollIntoView({ block: "start" });
+    box?.querySelector(".btn-answer-start, .answer-body")?.focus({ preventScroll: true });
+  }
 
   document.querySelectorAll(".btn-react").forEach(btn => {
     btn.addEventListener("click", async () => {
@@ -2181,37 +2233,58 @@ function renderApp() {
     mainContainer.innerHTML = `
       <div class="inbox-container"><div class="card p-lg text-center">
         <h1 id="app-heading" tabindex="-1" class="inbox-h1">アプリで開いています</h1>
-        <p>このまま問いに答えられます。</p>
-        <div style="margin-top: 1rem;"><a href="#today" class="btn btn-primary">今日の問いへ</a></div>
+        <p>あとは通知を許可するだけ。返事や問いが届いたら、スマホに知らせます。</p>
+        <div style="margin-top: 1rem;"><a href="#notify" class="btn btn-primary">通知の画面へ</a></div>
       </div></div>`;
     document.getElementById("app-heading")?.focus();
     return;
   }
-  const platform = appPlatform ?? platformOf(ua);
+  // 「置けます」の合図が来ているのは Chrome なので、Android の手順を先に出す
+  const platform = appPlatform ?? (installPrompt ? "android" : platformOf(ua));
   const steps = INSTALL_STEPS[platform];
   const inApp = isInAppBrowser(ua);
   const ios = isIos(ua, navigator.maxTouchPoints);
   let hasLocal = false;
-  try { hasLocal = loadMyQuestions(localStorage).length > 0; } catch { /* 使えない */ }
+  try { hasLocal = loadMyQuestions(localStorage).length > 0 || hasNotes(safeStorage); } catch { /* 使えない */ }
   const browser = platform === "android" ? "Chrome" : "Safari";
   const here = externalUrl(`${location.origin}${location.pathname}#app`);
+  // Android の Chrome が「置けます」と合図していれば、メニューを探さずに1押しで置ける
+  const oneTap = Boolean(installPrompt) && !inApp;
+  // 引き継ぎの番号（iPhone の Safari と、LINE などの中の画面）。中の画面では、外のブラウザで開く前に出してもらうので上に置く
+  const handoffBox = (ios || inApp) && hasLocal ? `
+      <section class="inbox-card notify-box" aria-labelledby="handoff-title">
+        <h2 id="handoff-title" class="notify-step-title">${inApp ? "まず、ここで書いた問いと答えを引き継ぐ" : "ここで書いた問いと答えを、アプリに引き継ぐ"}</h2>
+        <p class="notify-text">${inApp ? "ホーム画面のアプリは、LINE などの中の画面とは別の場所に記録します。" : "iPhone のホーム画面のアプリは、Safari とは別の場所に記録します。"}ここで番号を出し、アプリを開いて最初に出る「スマホに知らせてもらう」の画面で入れると、ここで書いた問いへの返事も、答えを書いたノートも、アプリに届きます。</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-handoff-make">引き継ぎの番号を出す</button>
+        <p class="notify-code" id="handoff-code" role="status" hidden></p>
+        <p class="notify-error" id="app-out" role="alert"></p>
+      </section>` : "";
 
   mainContainer.innerHTML = `
     <div class="inbox-container">
       <div class="inbox-header">
-        <h1 id="app-heading" class="inbox-h1" tabindex="-1">なんでポストをアプリにする</h1>
-        <p class="inbox-desc">ホーム画面に置くと、アプリとして使えます。お金も、名前やメールアドレスもいりません。</p>
+        <h1 id="app-heading" class="inbox-h1" tabindex="-1">知らせを受け取る</h1>
+        <p class="inbox-desc">ホーム画面に「なんでポスト」を置くと、スマホに知らせが届きます。読む・書く・答えるは、置かなくてもこのままできます。お金も、名前やメールアドレスもいりません。</p>
       </div>
 
       <ul class="app-can">
-        <li>問いに答えて、自分だけのノートに残す</li>
-        <li>問いが届く（毎日・週1・自分で引く、から選べる）</li>
-        <li>自分の問いに返事が届いたら、スマホに知らせる</li>
+        <li>あなたの問いに、返事が届いたとき</li>
+        <li>あなたの答えがサイトに載ったとき・反応が届いたとき</li>
+        <li>今日の問いが届いたとき（毎日・週1から選べる）</li>
       </ul>
+
+      ${oneTap ? `
+      <section class="inbox-card notify-box" aria-labelledby="app-onetap-title">
+        <h2 id="app-onetap-title" class="notify-step-title">ここから置ける</h2>
+        <button type="button" class="btn btn-primary btn-block" id="btn-install">ホーム画面に置く</button>
+        <p class="notify-text">置いたら、ホーム画面の「なんでポスト」から開いて「通知を受け取る」を押します。</p>
+      </section>` : ""}
+
+      ${inApp ? handoffBox : ""}
 
       ${inApp ? `
       <section class="inbox-card notify-box" aria-labelledby="app-external-title">
-        <h2 id="app-external-title" class="notify-step-title">まず ${browser} で開く</h2>
+        <h2 id="app-external-title" class="notify-step-title">${handoffBox ? `つぎに ${browser} で開く` : `まず ${browser} で開く`}</h2>
         <p class="notify-text">LINE などのアプリの中では、ホーム画面に置けません。${browser} で開き直してから、下の手順へ。</p>
         <a href="${escapeHtml(here)}" class="btn btn-primary btn-block">${browser} で開く</a>
         <p class="notify-text">開かないときは、画面の右上（または右下）のメニューから「ブラウザで開く」を選んでください。</p>
@@ -2233,14 +2306,7 @@ function renderApp() {
           </li>`).join("")}
       </ol>
 
-      ${ios && !inApp && hasLocal ? `
-      <section class="inbox-card notify-box" aria-labelledby="handoff-title">
-        <h2 id="handoff-title" class="notify-step-title">この Safari で出した問いも、アプリに引き継ぐ</h2>
-        <p class="notify-text">ホーム画面のアプリは、Safari とは別の場所に記録します。ここで番号を出し、アプリの「スマホに知らせてもらう」の画面で入れると、ここで出した問いの返事もアプリで読めます。</p>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-handoff-make">引き継ぎの番号を出す</button>
-        <p class="notify-code" id="handoff-code" role="status" hidden></p>
-        <p class="notify-error" id="app-out" role="alert"></p>
-      </section>` : ""}
+      ${inApp ? "" : handoffBox}
 
       <p class="notify-note"><a href="#home">みんなの問いへ</a></p>
     </div>
@@ -2252,6 +2318,20 @@ function renderApp() {
       appPlatform = btn.getAttribute("data-platform");
       renderApp();
     });
+  });
+  // 1押しで置く（Android の Chrome）。合図は1回しか使えないので、押したら捨てる
+  document.getElementById("btn-install")?.addEventListener("click", async (e) => {
+    const prompt = installPrompt;
+    if (!prompt) return;
+    e.currentTarget.disabled = true;
+    installPrompt = null;
+    try {
+      await prompt.prompt();
+      await prompt.userChoice;
+    } catch (err) {
+      console.error(err);
+    }
+    if (currentRenderedRoute === "app") renderApp();
   });
   bindHandoffMake((e) => {
     console.error(e);
@@ -2301,11 +2381,11 @@ async function renderNotify() {
         <button type="button" class="btn btn-secondary btn-sm" id="btn-handoff-make">引き継ぎの番号を出す</button>
         <p class="notify-code" id="handoff-code" role="status" hidden></p>
       </section>`;
-  } else if (ios && standalone) {
+  } else if (standalone) {
     handoffHtml = `
       <section class="inbox-card notify-box" aria-labelledby="handoff-title">
-        <h2 id="handoff-title" class="notify-step-title">Safari で出した問いがあるとき</h2>
-        <p class="notify-text">Safari で「なんでポスト」のこの画面を開き、「引き継ぎの番号を出す」を押して、出た8けたの番号をここに入れてください。</p>
+        <h2 id="handoff-title" class="notify-step-title">アプリにする前に書いた問いや答えがあるとき</h2>
+        <p class="notify-text">書いたときの画面（Safari や LINE の中）の「なんでポスト」で「知らせを受け取る」を開き、「引き継ぎの番号を出す」を押して、出た8けたの番号をここに入れてください。</p>
         <form id="handoff-form" class="notify-handoff-form" novalidate>
           <label for="handoff-input" class="form-label">引き継ぎの番号（8けた）</label>
           <div class="notify-handoff-row">
@@ -2317,14 +2397,8 @@ async function renderNotify() {
       </section>`;
   }
 
-  mainContainer.innerHTML = `
-    <div class="inbox-container">
-      <div class="inbox-header">
-        <h1 id="notify-heading" class="inbox-h1" tabindex="-1">スマホに知らせてもらう</h1>
-        <p class="inbox-desc">ホーム画面に「なんでポスト」を置くと、あなたの問いに返事が届いたとき、問いが届いたとき、あなたの答えがサイトに載ったときに、スマホに知らせます。
-          通知に問いの中身や名前は出ません。名前やメールアドレスを入れる必要もありません。</p>
-      </div>
-
+  // 置く手順は、まだホーム画面のアプリで開いていない人にだけ見せる（アプリで開いた人には、許可のボタンをいちばん上に）
+  const stepsHtml = `
       <div class="notify-platforms" role="group" aria-label="使っている機種">
         ${PLATFORMS.map(p => `<button type="button" class="chip-btn ${p === platform ? "active" : ""}" data-platform="${p}" aria-pressed="${p === platform}">${PLATFORM_LABELS[p]}</button>`).join("")}
       </div>
@@ -2339,9 +2413,19 @@ async function renderNotify() {
               <p class="notify-text">${s.text}</p>
             </div>
           </li>`).join("")}
-      </ol>
+      </ol>`;
 
-      ${handoffHtml}
+  mainContainer.innerHTML = `
+    <div class="inbox-container">
+      <div class="inbox-header">
+        <h1 id="notify-heading" class="inbox-h1" tabindex="-1">スマホに知らせてもらう</h1>
+        <p class="inbox-desc">${standalone ? "通知を許可すると" : "ホーム画面に「なんでポスト」を置くと"}、あなたの問いに返事が届いたとき、問いが届いたとき、あなたの答えがサイトに載ったときに、スマホに知らせます。
+          通知に問いの中身や名前は出ません。名前やメールアドレスを入れる必要もありません。</p>
+      </div>
+
+      ${standalone ? "" : stepsHtml}
+
+      ${standalone ? "" : handoffHtml}
 
       <section class="inbox-card notify-box" aria-live="polite">
         ${STATE_TEXT[st] ? `<p class="notify-state" role="status">${STATE_TEXT[st]}</p>` : ""}
@@ -2354,6 +2438,8 @@ async function renderNotify() {
         ${st === "on" ? `<button type="button" class="btn btn-outline btn-sm" id="btn-push-off">通知をやめる</button>` : ""}
         <p class="notify-error" id="notify-out" role="alert"></p>
       </section>
+
+      ${standalone ? handoffHtml : ""}
 
       <p class="notify-note">夜9時から朝7時のあいだは鳴らしません（朝7時ごろに届きます）。</p>
       <p class="notify-note"><a href="#inbox">自分への返事へ</a></p>
@@ -2442,7 +2528,7 @@ async function renderNotify() {
         added++;
       }
       input.value = "";
-      msg.textContent = `引き継ぎました（問い ${added} 件）。Safari で出した問いに返事が届いたときも、このアプリに知らせます。`;
+      msg.textContent = `引き継ぎました（問い ${added} 件）。Safari で書いた問いへの返事も、答えを書いたノートも、このアプリに届きます。`;
       updateNavigation("notify");
     } catch (err) {
       console.error(err);
@@ -2849,6 +2935,8 @@ async function handleRouting() {
       await renderToday();
     } else if (resolution.path === "app") {
       renderApp();
+    } else if (resolution.path === "me") {
+      renderMe();
     } else if (resolution.path === "staff") {
       await renderStaff();
     } else if (resolution.path === "question") {
@@ -2904,14 +2992,14 @@ function renderFooterLinks() {
     a.textContent = l.label;
     container.appendChild(a);
   }
-  if (!pushOn && !container.querySelector('a[href="#app"]')) {
+  if (false && !pushOn && !container.querySelector('a[href="#app"]')) {   // 2026-11-14: 「じぶん」（#me）に移した
     const a = document.createElement("a");
     a.href = "#app";
     a.className = "footer-link";
-    a.textContent = "アプリにする";
+    a.textContent = "知らせを受け取る（アプリにする）";
     container.insertBefore(a, container.querySelector('a[href="#inbox"]')?.nextSibling ?? null);
   }
-  if (pushOn && !container.querySelector('a[href="#notify"]')) {
+  if (false && pushOn && !container.querySelector('a[href="#notify"]')) {
     const a = document.createElement("a");
     a.href = "#notify";
     a.className = "footer-link";
@@ -2932,6 +3020,7 @@ async function boot() {
   // LINE のトークやリッチメニューから ?view=notes などで来た → その画面へ
   const view = viewRequest();
   if (view) history.replaceState(null, "", `${location.pathname}#${view}`);
+  cameForLineNotes = view === "notes";
   // ホーム画面のアイコンから開いて、まだ通知を聞いていない（許可も拒否もしていない）なら、通知の画面から始める。
   // 入口がフッターや受付画面にしか無く、アイコンから開くと見つけにくいため
   if (pushOn && isStandalone(window) && (!location.hash || location.hash === "#home")

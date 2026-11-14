@@ -257,11 +257,37 @@ $$;
 
 -- ---------------------------------------------------------------- ブラウザ（anon）から呼ぶ。端末は client_hash（web-push.sql の toi_push_hash_ok の形）
 
--- 今日の問いと設定（開いたときに呼ぶ）。端末の行はここでは作らない
+-- 引き継ぎ（push_hash_links）で結んだブラウザの届き方と今日の問いを、アプリの端末に移す（2026-11-14）。
+-- ブラウザでも答えられるようにしたので、ブラウザで「毎日」を選んでからアプリにする人がいる。移さないと、
+-- 「今日の問いが届きました」を押して開いたアプリに届き方を選ぶ画面が出て、ブラウザの印にだけ毎日届き続ける。
+-- 移すのは、アプリの側がまだ選んでいないときだけ。移したら、もとのブラウザの印には届けない（pull）
+create or replace function toi_app_adopt(p_hash text) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare f app_devices;
+begin
+  if exists (select 1 from app_devices where client_hash = p_hash and freq_chosen) then return; end if;
+  select d.* into f from app_devices d
+    join push_hash_links l on l.from_hash = d.client_hash and l.to_hash = p_hash
+   where d.freq_chosen
+   order by d.last_seen_at desc limit 1;
+  if f.client_hash is null then return; end if;
+  insert into app_devices (client_hash, frequency, themes, freq_chosen, current_question_id, current_set_at, current_via, last_prompted_on)
+  values (p_hash, f.frequency, f.themes, true, f.current_question_id, f.current_set_at, f.current_via, f.last_prompted_on)
+  on conflict (client_hash) do update set
+    frequency = excluded.frequency, themes = excluded.themes, freq_chosen = true,
+    current_question_id = excluded.current_question_id, current_set_at = excluded.current_set_at,
+    current_via = excluded.current_via, last_prompted_on = excluded.last_prompted_on, last_seen_at = now();
+  update app_devices set frequency = 'pull' where client_hash = f.client_hash;
+end;
+$$;
+revoke execute on function toi_app_adopt(text) from public, anon, authenticated;
+
+-- 今日の問いと設定（開いたときに呼ぶ）。端末の行はここでは作らない（引き継ぎで結んだブラウザの設定があれば移す）
 create or replace function app_today(p_client_hash text) returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 begin
   if not toi_push_hash_ok(p_client_hash) then raise exception 'bad_client_hash'; end if;
+  perform toi_app_adopt(p_client_hash);
   update app_devices set last_seen_at = now() where client_hash = p_client_hash;
   return toi_app_today_json(p_client_hash);
 end;
