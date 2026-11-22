@@ -293,6 +293,27 @@ test('live でも: 人が先に決めたもの・取り出していないもの�
   } finally { await setMode('shadow'); }
 });
 
+test('live でも: 決まりを通らずに取り出されたもの（決まりを当てたあと・取り出す前に入った投稿）は、通しても載らない', async () => {
+  await clearQueue();
+  await setMode('live');
+  try {
+    const q = await question('LINEのIDはtoi_post12 だよ', { nickname: 'すり抜け' });
+    const pub = await question('すり抜けの確かめ', { approved: true });
+    const a = await reply(pub, '090-1234-5678 に電話して', { role: 'teen' });
+    // 取り出しの印だけを直接付ける（決まりの印が付く前に取り出された状態）
+    await admin(`insert into review_marks (kind, target_id, state, taken_until) values ('question', $1, 'taken', now() + interval '10 minutes'),
+                 ('answer', $2, 'taken', now() + interval '10 minutes')`, [q, a]);
+    const r = await decide('question', q, 'pass');
+    assert.deepEqual([r.changed, r.published, r.flags], [true, false, ['contact']]);
+    assert.equal((await decide('answer', a, 'pass')).published, false);
+    assert.equal(await approved('questions', q), false);
+    assert.equal(await approved('answers', a), false);
+    assert.deepEqual(await one(`flags from review_marks where target_id = $1`, [q]), ['contact']);
+    const queue = (await rpc('staff_queue($1)', [STAFF])).items.map((i) => i.id);
+    assert.ok(queue.includes(q) && queue.includes(a), '人の一覧に残る');
+  } finally { await setMode('shadow'); }
+});
+
 test('記録: 人の決め（載せる・載せない・取り消す・取り下げ）を残す。本文は写さない', async () => {
   await clearQueue();
   const q = await question('記録に本文を写さないかの問い');

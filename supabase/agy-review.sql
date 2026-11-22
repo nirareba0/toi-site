@@ -233,6 +233,7 @@ declare
   v_mode    text;
   m         review_marks;
   v_pending boolean;
+  v_flags   text[];
   v_n       int := 0;
 begin
   perform toi_agy_worker(p_token);
@@ -259,12 +260,18 @@ begin
   values (v_kind, p_id, 'agy', v_verdict, v_reason, v_mode);
 
   if v_kind = 'question' then
-    select not approved and rejected_at is null into v_pending from questions where id = p_id;
+    select not approved and rejected_at is null, toi_review_flags(body || ' ' || coalesce(nickname, ''))
+      into v_pending, v_flags from questions where id = p_id;
   else
-    select not approved and rejected_at is null into v_pending from answers where id = p_id;
+    select not approved and rejected_at is null, toi_review_flags(body) into v_pending, v_flags from answers where id = p_id;
+  end if;
+  -- 載せる直前にも決まりを当て直す（agy_take の「決まりを当てる」と「取り出す」の間に入った投稿が、決まりを通らずに取り出されることがあるため）。
+  -- 当たれば載せない（判定の記録は残す。人の一覧にそのまま残る）
+  if cardinality(coalesce(v_flags, '{}')) > 0 then
+    update review_marks set flags = v_flags where kind = v_kind and target_id = p_id;
   end if;
 
-  if v_verdict = 'pass' and v_mode = 'live' and coalesce(v_pending, false) then
+  if v_verdict = 'pass' and v_mode = 'live' and coalesce(v_pending, false) and cardinality(coalesce(v_flags, '{}')) = 0 then
     perform set_config('toi.actor', 'agy', true);
     if v_kind = 'question' then
       update questions set approved = true, approved_at = now() where id = p_id and not approved and rejected_at is null;
@@ -276,7 +283,8 @@ begin
   end if;
 
   return jsonb_build_object('ok', true, 'changed', true, 'verdict', v_verdict, 'reason', v_reason,
-    'mode', v_mode, 'published', v_n > 0, 'decided_by_person', not coalesce(v_pending, false));
+    'mode', v_mode, 'published', v_n > 0, 'decided_by_person', not coalesce(v_pending, false),
+    'flags', to_jsonb(coalesce(v_flags, '{}')));
 end;
 $$;
 
