@@ -214,3 +214,19 @@ LINE の ID の代わりに、端末の `client_hash`（投函・通知と同じ
 確かめ方（本番）: 登録した端末で未承認の問いがある状態にして、`select toi_staff_tick(now());` を時刻の1時間のうちに流す（その時刻の回がまだなら、運営の端末へ `review` が入る）。または `insert into push_outbox (endpoint, kind) select endpoint, 'review' from push_subscriptions where client_hash in (select client_hash from staff_devices);` で数秒で届く。
 
 テスト: `web/tests/staff.test.mjs`・`supabase/tests/staff-review.test.mjs`。
+
+## 載せる前の確かめを Agy に（DB の側だけ・2026-11-22〜。本番には流していない）
+
+人が1件ずつ承認するのをやめ、①決まり（上の下読み）→ ②Agy（手元 PC の見回り役）→ ③止めたものだけ人、の3段にする（本人の決めは「乙」＝書いた本人にはすぐ、ほかの人には Agy が通してから）。設計は AIOS の `core/projects/toi-corner/specs/agy-review-design-20261114.md`。
+いまあるのは DB の関数とテストだけ。見回り役の本体・画面の文言・`#staff` に Agy の理由を出すのは、まだ作っていない。
+
+| できること | 中身 |
+|---|---|
+| 動かし方の切り替え | `push_settings` の `agy_mode`: `off`（見回り役に何も渡さない＝人の承認だけ）／`shadow`（**既定**。Agy は判定を残すだけで、載せるのは人）／`live`（Agy が通したものはその場で載る）。知らない値は `shadow` |
+| 見回り役の出入り口 | `agy_take(合言葉, 件数)` 未読を古い順に取る（10分は同じものを渡さない）。決まりに当たったものは「決まりで保留」にして渡さない。返すのは本文と、返事なら問いの本文だけ。`agy_decide(合言葉, kind, id, verdict, reason)` 判定を書き戻す（＝読んだ印）。効くのは自分が取り出したものだけ。消す・書き換える・人が決めたものを変える、はできない |
+| 読んだ印と記録 | `review_marks`（1投稿1行。決まりで保留／取り出し中／判定済み）・`review_log`（だれが＝rule／agy／person・どう決めたか・理由の種類。本文は写さない。人の決めは引き金で拾う） |
+| 書いた本人にだけ | `app_my_review(端末の印, 問い?)` まだ載っていない自分の問い・答えと状態（`checking` 確かめ中／`held` Agy が下げた＋理由の種類／`not_published` 人が載せない）。公開ビューと RLS は変えていない。LINE から送った分は対象外 |
+| 見回り役の登録（本人） | 見回り役が出す sha256 を `select toi_agy_register('<sha256>', '家のPC');`。`toi_agy_list()`（`last_seen_at` が最後に動いた時刻）・`toi_agy_unregister('<番号>')` |
+| 並べて走らせた結果 | `select * from toi_agy_compare();`（直近14日の Agy の判定と人の決め。`agree` が false のものがずれ） |
+
+流す順: `staff-review.sql` のあとに `supabase/agy-review.sql`（何度流してもよい。`staff-review.sql` を流し直しても消えない）。テスト: `supabase/tests/agy-review.test.mjs`（判定役 `scripts/agy-review/judge.mjs` が手元にあれば、言葉の一覧が同じかも見る）。
