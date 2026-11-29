@@ -115,9 +115,7 @@ begin
                              from answers a left join responder_roles r on r.id = a.role_id
                             where a.question_id = q.id and a.approved), '[]'::jsonb)
     ) order by q.created_at desc)
-    from questions q left join themes t on t.id = q.theme_id
-   where q.approved
-   limit 300), '[]'::jsonb);
+    from (select * from questions where approved order by created_at desc limit 300) q left join themes t on t.id = q.theme_id), '[]'::jsonb);
 end;
 $$;
 
@@ -160,6 +158,7 @@ begin
   if not toi_push_hash_ok(p_client_hash) then raise exception 'bad_hash'; end if;
   v_hashes := toi_app_hashes(p_client_hash);
   if char_length(v_body) < 10 or char_length(v_body) > 400 then return jsonb_build_object('ok', false, 'reason', 'length'); end if;
+  if toi_line_is_sos(v_body) then return jsonb_build_object('ok', false, 'reason', 'sos'); end if;   -- 残さない（app_answer と同じ）
   if toi_next_contact(v_body) then return jsonb_build_object('ok', false, 'reason', 'contact'); end if;
   if not exists (select 1 from questions where id = p_question_id and approved) then return jsonb_build_object('ok', false, 'reason', 'no_question'); end if;
   if exists (select 1 from questions where id = p_question_id and client_hash = any(v_hashes)) then
@@ -189,6 +188,7 @@ begin
     from answers a join questions q on q.id = a.question_id
    where a.id = p_answer_id and a.approved and q.approved and q.client_hash = any(toi_app_hashes(p_client_hash));
   if not found then return jsonb_build_object('ok', false, 'reason', 'not_asker'); end if;
+  if not toi_push_hash_ok(v_author) then return jsonb_build_object('ok', false, 'reason', 'no_author'); end if;
   if not toi_next_rate_ok(p_client_hash, 'thanks') then return jsonb_build_object('ok', false, 'reason', 'rate'); end if;
   insert into answer_thanks (answer_id, sticker) values (p_answer_id, p_sticker) on conflict do nothing;
   get diagnostics v_n = row_count;
@@ -213,7 +213,8 @@ begin
         'status', case when q.approved then 'live' when q.rejected_at is not null then 'held' else 'pending' end,
         'reason', case when q.rejected_at is not null then q.reject_reason end,
         'answers', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'body', a.body, 'role', coalesce(r.label, '匿名'), 'created_at', a.created_at,
-                                                    'thanked', (select t.sticker from answer_thanks t where t.answer_id = a.id))
+                                                    'thanked', (select t.sticker from answer_thanks t where t.answer_id = a.id),
+                                                    'thankable', toi_push_hash_ok(a.client_hash))
                                   order by a.created_at)
                              from answers a left join responder_roles r on r.id = a.role_id
                             where a.question_id = q.id and a.approved and q.approved), '[]'::jsonb)
@@ -293,6 +294,20 @@ begin
 end;
 $$;
 
+create or replace function staff_unreasoned(p_token text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform toi_staff_device(p_token);
+  return coalesce((select jsonb_agg(x.item order by x.at desc) from (
+      select q.rejected_at as at, jsonb_build_object('kind', 'question', 'id', q.id, 'body', q.body, 'rejected_at', q.rejected_at) as item
+        from questions q where not q.approved and q.rejected_at > now() - interval '14 days' and q.reject_reason is null and q.source = 'web'
+      union all
+      select a.rejected_at, jsonb_build_object('kind', 'answer', 'id', a.id, 'body', a.body, 'rejected_at', a.rejected_at)
+        from answers a where not a.approved and a.rejected_at > now() - interval '14 days' and a.reject_reason is null and a.role_id = 'adult'
+      limit 50) x), '[]'::jsonb);
+end;
+$$;
+
 -- 載せたら理由を消す（取り消し→載せる、のときに古い理由を残さない）
 create or replace function toi_next_clear_reason() returns trigger
 language plpgsql as $$
@@ -327,4 +342,4 @@ revoke all on function toi_next_reason_ok(text, text), toi_next_rate_ok(text, te
   toi_next_clear_reason(), toi_next_on_adult_published() from public, anon, authenticated;
 grant execute on function next_questions(text), next_question(uuid), next_ask(text, text, text, boolean),
   next_reply(text, uuid, text), next_thank(text, uuid, text), next_mine(text), staff_reason(text, text, uuid, text),
-  next_report(text, uuid, text), staff_reports(text), staff_report_done(text, bigint) to anon, authenticated;
+  next_report(text, uuid, text), staff_reports(text), staff_report_done(text, bigint), staff_unreasoned(text) to anon, authenticated;

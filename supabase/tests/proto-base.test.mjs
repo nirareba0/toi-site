@@ -226,3 +226,36 @@ test('大人の「心配な書きこみかも」: 運営だけが読める。見
   assert.deepEqual(await rpc('staff_report_done($1, $2)', [TOKEN, r.id]), { ok: true });
   assert.equal((await rpc('staff_reports($1)', [TOKEN])).some((x) => x.id === r.id), false);
 });
+
+test('大人の返事も、相談先の言葉を含む文は残さずに断る', async () => {
+  await resetRate();
+  const q = (await ask(TEEN, 'なんで夜はさびしくなるの？', 'kanashii')).id;
+  await decide('question', q, 'approve');
+  const before = await one('count(*)::int from answers');
+  assert.deepEqual(await replyTo(ADULT, q, 'わたしも死にたいと思った夜がありました。あなたはどう？'), { ok: false, reason: 'sos' });
+  assert.equal(await one('count(*)::int from answers'), before);
+});
+
+test('書いた人の端末が分からない返事（運営が入れた返事）には、お礼を送れない。画面にも送れないと分かる', async () => {
+  await resetRate();
+  const q = (await ask(TEEN, 'なんで部活の先輩はこわいの？', 'fuan')).id;
+  await decide('question', q, 'approve');
+  const a = (await admin("insert into answers (question_id, body, role_id, approved) values ($1, 'スタッフの返事です。あなたはどう思う？', 'staff', true) returning id", [q]))[0].id;
+  assert.deepEqual(await thank(TEEN, a), { ok: false, reason: 'no_author' });
+  assert.equal(await one('count(*)::int from answer_thanks where answer_id = $1', [a]), 0);
+  const x = (await mine(TEEN)).questions.find((y) => y.id === q).answers.find((y) => y.id === a);
+  assert.equal(x.thankable, false);
+});
+
+test('運営: 「載せない」のあと理由を選ばずに閉じても、あとで選べる', async () => {
+  await resetRate();
+  const q = (await ask(TEEN, 'なんで雨の日は眠いの？', 'tsukare')).id;
+  await decide('question', q, 'approve');
+  const a = (await replyTo(OTHER, q, LONG)).id;
+  await decide('answer', a, 'reject');
+  let u = await rpc('staff_unreasoned($1)', [TOKEN]);
+  assert.ok(u.some((x) => x.id === a && x.kind === 'answer'));
+  await reason('answer', a, 'identify');
+  u = await rpc('staff_unreasoned($1)', [TOKEN]);
+  assert.equal(u.some((x) => x.id === a), false);
+});

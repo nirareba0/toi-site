@@ -401,7 +401,7 @@ const feelOf=f=>FEELS[f]?f:"nande";
 // サーバーのデータを、画面が使う形（問いと返事の一覧）に読み替える
 function buildQuestions(){
   const myQ=new Map(SV.mine.questions.map(q=>[q.id,q])), myR=new Map(SV.mine.replies.map(r=>[r.id,r]));
-  const conv=(a,mine)=>({id:a.id,text:a.body,from:a.role||"地域の大人",mine:!!mine,status:"live",opened:!!S.opened[a.id],thanked:a.thanked||null,ack:!!S.acks[a.id]});
+  const conv=(a,mine)=>({id:a.id,text:a.body,from:a.role||"地域の大人",mine:!!mine,status:"live",opened:!!S.opened[a.id],thanked:a.thanked||null,thankable:a.thankable!==false,ack:!!S.acks[a.id]});
   const out=SV.list.map(x=>{ const m=myQ.get(x.id); const answers=(m&&m.answers)||x.answers||[];
     const origin=x.has_asker?"web":x.source==="paper"?"paper":"borrowed";
     return {id:x.id,feel:feelOf(x.feel),rawFeel:x.feel||"",origin,text:x.body,from:"",credit:x.credit||"",mine:!!x.mine||!!m,status:"live",hasAsker:!!x.has_asker,replies:answers.map(a=>conv(a,myR.has(a.id)))}; });
@@ -567,7 +567,7 @@ function teenHome(){
       '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'" style="min-height:36px;padding:2px 4px;font-size:.85rem">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
   h+='</section>';
-  if(mine.length) h+='<section class="sec"><h2>大人に届けた問い</h2><div class="list">'+mine.map(q=>'<div class="card"><span class="t">'+esc(q.text)+'</span><span class="meta">'+statusPill(q.status==="live"&&!q.replies.length?"waiting":q.status)+'</span>'+(q.status==="held"?'<span class="help" style="margin:0">運営から: '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。言葉を直して、もう一度届けられる。</span>':'')+'</div>').join("")+'</div></section>';
+  if(mine.length) h+='<section class="sec"><h2>大人に届けた問い</h2><div class="list">'+mine.map(q=>'<div class="card"><span class="t">'+esc(q.text)+'</span><span class="meta">'+statusPill(q.status==="live"&&!q.replies.length?"waiting":q.status)+'</span>'+(q.status==="held"?'<span class="help" style="margin:0">運営から: '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。言葉を直して届けるときは、「気持ちから」でもう一度。</span>':'')+'</div>').join("")+'</div></section>';
   h+='<section class="sec"><h2>切手帳</h2><p class="help">考えた日に1枚ふえます。何日つづいたかは数えません。</p>'+stampGrid(S.teenStamps)+'</section>';
   return h;
 }
@@ -745,7 +745,7 @@ function homeHow(){
   openSheet((teen?'<p>返事が来たか見に来るための置き場所。アプリを入れなくていい。名前もメールもいらない。</p>':'<p>アプリを入れなくても、ホーム画面からすぐ開けるようになります。名前やメールはいりません。</p>')+(ios?iosH+andH:andH+iosH)+
     (deferredPrompt?'<button type="button" class="btn btn-primary" id="doInstall">この端末に追加する</button>':'')+
     '<p class="help">置いたアイコンから開いて「知らせを受け取る」を許可すると、'+(teen?'返事が載ったとき':'返事が載ったときと、お礼が届いたとき')+'に知らせが届く（iPhone は iOS 16.4 から）。知らせに中身は出ない。夜9時〜朝7時の知らせは朝に届く。</p>'+
-    '<p class="help">iPhone では、Safari とホーム画面のアイコンは保存が別。置いたあと、アイコンのほうで8けたの番号を入れると、問いと返事の続きがアイコンに運ばれる（ノート・メモ・書きかけは運ばれない）。</p>'+
+    '<p class="help">iPhone では、Safari とホーム画面のアイコンは保存が別。番号で結ぶ手順は「知らせを受け取る」の画面にある。ノート・メモ・書きかけは、番号では運ばれない。</p>'+
     '<div class="row"><a class="btn btn-secondary" href="../#notify">知らせを受け取る・番号</a><button type="button" class="btn-link" id="closeSheet">とじる</button></div>',"ホーム画面に置く");
   const di=$("#doInstall"); if(di) di.onclick=()=>{ deferredPrompt.prompt(); deferredPrompt=null; closeSheet(); render(); };
   $("#closeSheet").onclick=()=>{ closeSheet(); render(); };
@@ -912,7 +912,7 @@ function thinkFlow(qid){
       document.querySelectorAll("[data-addtxt]").forEach(b=>b.onclick=()=>{ const s=b.dataset.addtxt; ta.value=s==="わたしは、"?(s+ta.value):(ta.value.replace(/\s*$/,"")+(ta.value?"\n":"")+s); chk(); ta.focus(); });
       btn.onclick=async()=>{ const text=ta.value.trim(); btn.disabled=true; why.textContent="送っています…";
         let res=null; try{ res=await rpc("next_reply",{p_client_hash:HASH,p_question_id:q.id,p_body:text}); }catch(e){ res={ok:false,reason:"net"}; }
-        if(!res||!res.ok){ const m={contact:"連絡先やリンクのように読める所があります。消してから出してください。",already:"この問いには、もう返事を出しています。",own_question:"自分の問いには返事を書けません。",length:"10字から400字で書いてください。",rate:"きょう出せる数を超えました。あしたまた。",no_question:"この問いは、いまは返事を受けつけていません。",net:"つながりませんでした。書いたものは残してあります。少しあとで、もう一度。"}[res&&res.reason]||"出せませんでした。書いたものは残してあります。";
+        if(!res||!res.ok){ const m={contact:"連絡先やリンクのように読める所があります。消してから出してください。",already:"この問いには、もう返事を出しています。",own_question:"自分の問いには返事を書けません。",length:"10字から400字で書いてください。",rate:"きょう出せる数を超えました。あしたまた。",no_question:"この問いは、いまは返事を受けつけていません。",net:"つながりませんでした。書いたものは残してあります。少しあとで、もう一度。",sos:"命や体の危険にかかわる言葉が入っているので、この返事は出せません。心配なことがあるときは「運営に知らせる」から。"}[res&&res.reason]||"出せませんでした。書いたものは残してあります。";
           warn.hidden=false; warn.textContent=m; why.textContent=""; btn.disabled=false; return; }
         const memo=[af.first,af.memory,af.doubt].filter(s=>s.trim()).join("\n"); if(memo){ const old=S.adultMemos.find(m=>m.qid===qid); if(old) old.text=memo; else S.adultMemos.push({qid,q:q.text,text:memo}); }
         delete S.adultDrafts[qid]; adultDone(); const st=giveStamp("adult"); const i=S.adultSaved.indexOf(q.id); if(i>=0) S.adultSaved.splice(i,1);
@@ -925,7 +925,7 @@ function thinkFlow(qid){
 }
 
 // ---- 運営 ----
-const STAFF={token:"",loaded:false,loading:false,items:[],reports:[],pending:0,staff:false,skip:{},rejected:null,err:""};
+const STAFF={token:"",loaded:false,loading:false,items:[],reports:[],unreasoned:[],pending:0,staff:false,skip:{},rejected:null,err:""};
 const FLAG_TXT={sos:"相談先が要る言葉",contact:"連絡先らしきもの",school:"学校名らしきもの",address:"住所らしきもの",name:"人名らしきもの",burst:"同じ端末から続けて"};
 async function loadStaff(){
   if(STAFF.loading) return; STAFF.loading=true;
@@ -933,7 +933,7 @@ async function loadStaff(){
   try{
     if(!STAFF.token){ STAFF.staff=false; }
     else { const st=await rpc("staff_status",{p_token:STAFF.token,p_client_hash:HASH}); STAFF.staff=!!(st&&st.staff);
-      if(STAFF.staff){ const [q,r]=await Promise.all([rpc("staff_queue",{p_token:STAFF.token}),rpc("staff_reports",{p_token:STAFF.token})]); STAFF.items=(q&&q.items)||[]; STAFF.pending=(q&&q.pending)||0; STAFF.reports=r||[]; } }
+      if(STAFF.staff){ const [q,r,u]=await Promise.all([rpc("staff_queue",{p_token:STAFF.token}),rpc("staff_reports",{p_token:STAFF.token}),rpc("staff_unreasoned",{p_token:STAFF.token})]); STAFF.items=(q&&q.items)||[]; STAFF.pending=(q&&q.pending)||0; STAFF.reports=r||[]; STAFF.unreasoned=u||[]; } }
     STAFF.err=""; }catch(e){ STAFF.err=String(e.message||e); }
   STAFF.loaded=true; STAFF.loading=false; render(); }
 function staffView(){
@@ -945,6 +945,8 @@ function staffView(){
     h+='<section class="sec card" role="status"><b>載せないにしました。理由を1つ選んでください（書いた人の画面に出ます）</b><div class="row" style="flex-direction:column;align-items:stretch">'+
       Object.entries(REASON[k]).map(([c,t])=>'<button type="button" class="btn btn-secondary" data-sreason="'+c+'">'+esc(t)+'</button>').join("")+'</div>'+
       '<div class="row"><button type="button" class="btn-link" data-sundo="1">取り消す（載せないをやめる）</button></div></section>'; }
+  const un=STAFF.unreasoned.filter(x=>!STAFF.rejected||x.id!==STAFF.rejected.id);
+  if(un.length) h+='<section class="sec"><span class="eyebrow">まだ理由を選んでいない</span><h2>載せないにしたもの</h2><div class="list">'+un.map(x=>'<div class="card"><span class="meta"><span class="pill tag">'+(x.kind==="question"?"問い":"返事")+'</span></span><span style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(x.body)+'</span><div class="row" style="flex-direction:column;align-items:stretch">'+Object.entries(REASON[x.kind]).map(([c,t])=>'<button type="button" class="btn btn-secondary" data-sreason2="'+x.kind+':'+x.id+':'+c+'">'+esc(t)+'</button>').join("")+'</div></div>').join("")+'</div></section>';
   if(STAFF.reports.length) h+='<section class="sec"><span class="eyebrow">大人からの知らせ</span><h2>心配な書きこみかも</h2><div class="list">'+STAFF.reports.map(r=>'<div class="card"><span class="quote">'+esc(r.question_body)+'</span><span>'+esc(r.body||"（ことばなし）")+'</span><div class="row"><button type="button" class="btn btn-secondary" data-sdone="'+r.id+'">読んだ</button></div></div>').join("")+'</div></section>';
   const items=STAFF.items.filter(x=>!STAFF.skip[x.id]);
   h+='<section class="sec"><span class="eyebrow">運営</span><h2>読む前のもの（'+STAFF.pending+'）</h2><div class="list">';
@@ -971,13 +973,13 @@ function openLetter(qid,rid){
     '<div class="paper letter"><label>'+esc(r.from)+'より</label><div class="body">'+esc(r.text)+'</div></div>'+
     '<p class="help">これは答えではなく、ひとりの大人の考え。あなたはどう思う？</p>'+
     '<div class="prompt"><label for="ownLetter">読んで、自分はどう思った？（自分だけ・ノートに残る）</label><textarea class="box" id="ownLetter" maxlength="160"></textarea></div>'+
-    '<div id="thxArea">'+(r.thanked?thanked():'<h3 style="font-size:1rem">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
+    '<div id="thxArea">'+(r.thanked?thanked():r.thankable===false?'<p class="help">この返事を書いた人には、お礼の絵を届ける道がない（館で受け取った返事など）。読んで思ったことは、上に書けばノートに残る。</p>':'<h3 style="font-size:1rem">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
       '<div class="row"><button type="button" class="btn btn-primary" id="sendThanks"'+(pick?'':' disabled')+'>お礼を送る</button></div><p class="help">ことばは付けられません。だれが送ったかは相手に分かりません。</p>')+'</div>'+
     '<div class="row"><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button><button type="button" class="btn-link" id="reportSheet">運営に知らせる</button></div>',"あなたへの返事",leave);
   document.querySelectorAll("[data-sticker]").forEach(b=>b.onclick=()=>{ pick=b.dataset.sticker; document.querySelectorAll("[data-sticker]").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); const s=$("#sendThanks"); if(s){ s.disabled=false; s.scrollIntoView({block:"nearest",behavior:"smooth"}); } });
   const send=$("#sendThanks"); if(send) send.onclick=async()=>{ keepOwn(); send.disabled=true;
     let res=null; try{ res=await rpc("next_thank",{p_client_hash:HASH,p_answer_id:r.id,p_sticker:pick}); }catch(e){ res=null; }
-    if(!res||!res.ok){ send.disabled=false; toast(res&&res.reason==="not_asker"?"この返事には、お礼を送れません":"つながりませんでした。少しあとで"); return; }
+    if(!res||!res.ok){ send.disabled=false; toast(res&&(res.reason==="not_asker"||res.reason==="no_author")?"この返事には、お礼を送れません":"つながりませんでした。少しあとで"); return; }
     r.thanked=pick; save(); $("#thxArea").innerHTML=thanked(); toast("お礼を届けました"); };
   $("#closeSheet").onclick=leave;
   $("#reportSheet").onclick=async()=>{ try{ const x=await rpc("next_report",{p_client_hash:HASH,p_question_id:q.id,p_body:"届いた返事について（中高生から）"}); toast(x&&x.ok?"運営に知らせました。運営が読み直します":"いまは知らせられませんでした"); }catch(e){ toast("つながりませんでした。少しあとで"); } };
@@ -1028,6 +1030,7 @@ document.addEventListener("click",e=>{
     if(a==="reject"){ STAFF.rejected={kind:k,id}; staffDo("staff_decide",{p_kind:k,p_id:id,p_action:"reject"},null); return; }
     STAFF.rejected=null; staffDo("staff_decide",{p_kind:k,p_id:id,p_action:"approve"},"載せました"); return; }
   if(t.dataset.sreason){ const x=STAFF.rejected; STAFF.rejected=null; if(x) staffDo("staff_reason",{p_kind:x.kind,p_id:x.id,p_reason:t.dataset.sreason},"理由を書いた人の画面に出しました"); return; }
+  if(t.dataset.sreason2){ const [k,id,c]=t.dataset.sreason2.split(":"); staffDo("staff_reason",{p_kind:k,p_id:id,p_reason:c},"理由を書いた人の画面に出しました"); return; }
   if(t.dataset.sundo){ const x=STAFF.rejected; STAFF.rejected=null; if(x) staffDo("staff_decide",{p_kind:x.kind,p_id:x.id,p_action:"restore"},"取り消しました"); return; }
   if(t.dataset.sdone){ staffDo("staff_report_done",{p_id:+t.dataset.sdone},"読んだ、にしました"); return; }
   const act=t.dataset.act; if(!act) return;
