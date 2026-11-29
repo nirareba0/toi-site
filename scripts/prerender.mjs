@@ -71,7 +71,7 @@ ${jsonld ? `  <script type="application/ld+json">${ld(jsonld)}</script>\n` : ''}
 <body>
   <header class="app-header">
     <div class="header-container">
-      <a href="${SITE}" class="brand-link"><img class="brand-motif-icon" src="${SITE}assets/mark-cloud.png" alt="" width="36" height="22"><span class="brand-title">なんでポスト</span></a>
+      <a href="${SITE}" class="brand-link"><img class="brand-motif-icon" src="${SITE}assets/mark-kamo.png" alt="" width="36" height="30"><span class="brand-title">なんでポスト</span></a>
     </div>
   </header>
   <main class="static-wrap">
