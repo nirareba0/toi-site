@@ -203,3 +203,26 @@ test('問いの載せない理由: 書いた子の画面に出る。載せたら
   x = (await mine(TEEN)).questions.find((y) => y.id === q);
   assert.deepEqual([x.status, x.reason], ['pending', null]);
 });
+
+test('一覧に載っている返事も入る（自分の返事は運営が載せてから）', async () => {
+  await resetRate();
+  const q = (await ask(TEEN, 'なんで雨の日は気分が重いの？', 'moyamoya')).id;
+  await decide('question', q, 'approve');
+  const a = (await replyTo(ADULT, q, LONG)).id;
+  assert.deepEqual((await list(OTHER)).find((x) => x.id === q).answers, []);
+  await decide('answer', a, 'approve');
+  const ans = (await list(OTHER)).find((x) => x.id === q).answers;
+  assert.deepEqual(ans.map((x) => [x.id, x.role]), [[a, '地域の大人']]);
+});
+
+test('大人の「心配な書きこみかも」: 運営だけが読める。見たら一覧から外れる', async () => {
+  const q = (await admin("insert into questions (body, approved, client_hash) values ('なんで家に帰りたくないんだろう', true, $1) returning id", [TEEN]))[0].id;
+  assert.deepEqual(await rpc('next_report($1, $2, $3)', [ADULT, q, '家で何かあるのかもしれない']), { ok: true });
+  await rejects(anon('select * from question_reports'), 'permission denied');
+  await rejects(rpc('staff_reports($1)', ['2'.repeat(64)]), '');
+  const rs = await rpc('staff_reports($1)', [TOKEN]);
+  const r = rs.find((x) => x.question_id === q);
+  assert.equal(r.body, '家で何かあるのかもしれない');
+  assert.deepEqual(await rpc('staff_report_done($1, $2)', [TOKEN, r.id]), { ok: true });
+  assert.equal((await rpc('staff_reports($1)', [TOKEN])).some((x) => x.id === r.id), false);
+});

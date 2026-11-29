@@ -108,8 +108,12 @@ begin
       'created_at', q.created_at,
       'answer_count', (select count(*) from answers a where a.question_id = q.id and a.approved),
       'has_asker', toi_push_hash_ok(q.client_hash),                    -- 問いを書いた子がいる（借りた問い・紙の問いは false）
-      'mine', q.client_hash = any(v_hashes),
-      'replied', exists (select 1 from answers a where a.question_id = q.id and a.client_hash = any(v_hashes))
+      'mine', coalesce(q.client_hash = any(v_hashes), false),
+      'replied', exists (select 1 from answers a where a.question_id = q.id and a.client_hash = any(v_hashes)),
+      'answers', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'body', a.body, 'role', coalesce(r.label, '匿名'), 'created_at', a.created_at)
+                                  order by a.created_at)
+                             from answers a left join responder_roles r on r.id = a.role_id
+                            where a.question_id = q.id and a.approved), '[]'::jsonb)
     ) order by q.created_at desc)
     from questions q left join themes t on t.id = q.theme_id
    where q.approved
@@ -225,6 +229,51 @@ begin
 end;
 $$;
 
+-- 大人が「心配な書きこみかも」を運営に知らせる（問いを書いた子が危ないかもしれない、など）。運営だけが読む
+create table if not exists question_reports (
+  id          bigint generated always as identity primary key,
+  question_id uuid not null references questions(id) on delete cascade,
+  body        text check (char_length(body) <= 200),
+  client_hash text not null,
+  created_at  timestamptz not null default now(),
+  done_at     timestamptz
+);
+alter table question_reports enable row level security;
+revoke all on question_reports from anon, authenticated;
+
+create or replace function next_report(p_client_hash text, p_question_id uuid, p_body text default null) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not toi_push_hash_ok(p_client_hash) then raise exception 'bad_hash'; end if;
+  if not exists (select 1 from questions where id = p_question_id and approved) then return jsonb_build_object('ok', false, 'reason', 'no_question'); end if;
+  if (select count(*) from question_reports where client_hash = p_client_hash and created_at > now() - interval '1 day') >= 10 then
+    return jsonb_build_object('ok', false, 'reason', 'rate');
+  end if;
+  insert into question_reports (question_id, body, client_hash) values (p_question_id, left(nullif(btrim(coalesce(p_body, '')), ''), 200), p_client_hash);
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- 運営: まだ見ていない知らせ
+create or replace function staff_reports(p_token text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform toi_staff_device(p_token);
+  return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'question_id', r.question_id, 'question_body', q.body, 'body', r.body, 'created_at', r.created_at)
+                    order by r.created_at)
+                     from question_reports r join questions q on q.id = r.question_id where r.done_at is null), '[]'::jsonb);
+end;
+$$;
+
+create or replace function staff_report_done(p_token text, p_id bigint) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform toi_staff_device(p_token);
+  update question_reports set done_at = now() where id = p_id and done_at is null;
+  return jsonb_build_object('ok', found);
+end;
+$$;
+
 -- ---------------------------------------------------------------- 運営: 載せないの理由
 
 -- 「載せない」を押したあとに理由を選ぶ（staff_decide で reject したもの、まだ載っていないものだけ）
@@ -277,4 +326,5 @@ create trigger next_adult_published after update of approved on answers for each
 revoke all on function toi_next_reason_ok(text, text), toi_next_rate_ok(text, text), toi_next_rate_log(text, text), toi_next_contact(text),
   toi_next_clear_reason(), toi_next_on_adult_published() from public, anon, authenticated;
 grant execute on function next_questions(text), next_question(uuid), next_ask(text, text, text, boolean),
-  next_reply(text, uuid, text), next_thank(text, uuid, text), next_mine(text), staff_reason(text, text, uuid, text) to anon, authenticated;
+  next_reply(text, uuid, text), next_thank(text, uuid, text), next_mine(text), staff_reason(text, text, uuid, text),
+  next_report(text, uuid, text), staff_reports(text), staff_report_done(text, bigint) to anon, authenticated;
