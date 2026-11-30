@@ -1,6 +1,6 @@
 // 次の版（web/next/）を、この PC の中だけで動かす道具。本番の Supabase には一切つながない。
 // PGlite に本番と同じ順で SQL を流し、web/next/ が呼ぶ /rest/v1/rpc/<関数> を「anon の役」で実行して返す。
-// 使い方: node scripts/next-dev.mjs [port]   → http://127.0.0.1:8796/next/
+// 使い方: node scripts/next-dev.mjs [port]   → http://127.0.0.1:8796/（2026-11-30 に新しい画面をトップへ移した。前の画面は /classic.html）
 //   運営の端末: 起動時に印 'e'×64 を登録しておく（ブラウザで localStorage['toi.staff_token'] に入れる）
 //   確かめ用: GET /__dev/outbox（届くはずの知らせ）・POST /__dev/sql（管理者で SQL。この PC の中だけ）
 import http from 'node:http';
@@ -94,4 +94,4 @@ http.createServer(async (req, res) => {
     if (!file.startsWith(path.join(root, 'web')) || !fs.existsSync(file)) return send(res, 404, 'not found', 'text/plain');
     send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)] || 'application/octet-stream');
   } catch (e) { send(res, 500, { message: String(e) }); }
-}).listen(port, '127.0.0.1', () => console.log(`next-dev: http://127.0.0.1:${port}/next/  (staff token ${STAFF_TOKEN.slice(0, 4)}…)`));
+}).listen(port, '127.0.0.1', () => console.log(`next-dev: http://127.0.0.1:${port}/  (staff token ${STAFF_TOKEN.slice(0, 4)}…)`));
