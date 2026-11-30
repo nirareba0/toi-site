@@ -1898,7 +1898,7 @@ function renderAbout() {
         <h1 id="about-heading" class="about-h1" tabindex="-1">なんでポストについて</h1>
         <img src="assets/lockup-h.png" alt="なんでポスト" width="1200" height="400" style="width:min(100%,420px);height:auto;margin:4px 0 20px" loading="lazy" decoding="async">
 
-        <h2 class="about-subtitle">「なんで？」を入れると、大人から返事が届く</h2>
+        <h2 class="about-subtitle">「なんで？」を入れると、「〜かも」と大人が応えてくれる</h2>
         <p class="about-p">
           山梨県韮崎市とその周りの中高生のための「問いのポスト」です。
           気になったこと、モヤモヤしていることを、名前を出さずに入れると、
