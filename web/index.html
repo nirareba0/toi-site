@@ -1094,7 +1094,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("button"); if(!t) return;
   if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; }
   // 問いを出す側／答える側の行き来。書きかけの流れは消さずに、戻ったらそこから
-  if(t.dataset.role){ const r=t.dataset.role; if(S.entry===r) return; S.entry=r;
+  if(t.dataset.role){ const r=t.dataset.role; if(S.entry===r) return; if(S.entry==="teen"&&S.teenTab==="feel") grabTeen(); S.entry=r;
     if(r==="adult") S.adultTab=S.adultTab||"today";
     else { const draft=S.tf.feel||S.tf.step>1; if(draft) S.teenTab="feel"; else { S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); } }
     save(); render(); window.scrollTo(0,0); return; }
