@@ -218,7 +218,8 @@ LINE の ID の代わりに、端末の `client_hash`（投函・通知と同じ
 ## 載せる前の確かめを Agy に（DB の側だけ・2026-11-22〜。本番には流していない）
 
 人が1件ずつ承認するのをやめ、①決まり（上の下読み）→ ②Agy（手元 PC の見回り役）→ ③止めたものだけ人、の3段にする（本人の決めは「乙」＝書いた本人にはすぐ、ほかの人には Agy が通してから）。設計は AIOS の `core/projects/toi-corner/specs/agy-review-design-20261114.md`。
-いまあるのは DB の関数とテストだけ。見回り役の本体・画面の文言・`#staff` に Agy の理由を出すのは、まだ作っていない。
+見回り役の本体は `scripts/agy-worker.mjs`（`--register` で合言葉を Windows の資格情報に入れ、DB に流す1行を出す／`--once`／`--loop 600`）。判定役 `scripts/agy-review/judge.mjs`（Agy に渡す指示の文）は公開リポジトリに入れていない。判定役が答えを返せなかったときは書き戻さず、10分後に読み直す。
+次の版（`web/next/`・`supabase/proto-base.sql`）が、Agy が下げた理由を書いた本人に出し（live のときだけ）、大人の返事は書き直すと読み直しになる。`#staff` には Agy の読みを出し、live のときの「承認待ち」の数は Agy が止めたもの・決まりで保留・6時間読まれていないものだけ（`toi_review_pending` を proto-base.sql が上書き）。いまの画面（`web/index.html`）の文言は変えていない。
 
 | できること | 中身 |
 |---|---|

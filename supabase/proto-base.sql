@@ -1,5 +1,5 @@
 -- 試作（nandepost-letters）を土台にした次の版のための DB（2026-11-29 本人「ベース試作で作るようにして」）
--- いまの本番の関数は書き換えない。足すだけ。新しい画面（web/next/）は、ここの関数（next_*）だけを呼ぶ。
+-- いまの本番の関数は書き換えない。足すだけ（例外は toi_review_pending の1つ。下の「Agy に」）。新しい画面（web/next/）は、ここの関数（next_*）だけを呼ぶ。
 --
 -- 足すもの:
 --   問いに「気持ち」と「読み物に載せてもいい」・載せない理由（questions.feel / consent / reject_reason）
@@ -8,19 +8,26 @@
 --   運営が「載せない」を押してから理由を選ぶ（staff_reason）
 --   知らせ: 大人の返事が載った → 'published'、お礼が届いた → 'reaction'（どちらも今ある種類。sw.js・送る関数は変えない）
 --
+--   載せる前の確かめを Agy に（agy-review.sql とのつなぎ。2026-11-30 本人「agyの判定を回すように設計して運営が見なくてもあげられるようにして」）:
+--     Agy が下げた返事・問いは、書いた本人の画面に理由が出て（agy_mode が live のときだけ）、大人は同じ関数で書き直せる。
+--     書き直したら読んだ印を消し、Agy がもう一度読む（読む前の文のまま載ることは無い）。
+--     運営への「承認待ち」の数（toi_review_pending）を、live のときは Agy が止めたもの・決まりで保留・6時間読まれていないものだけにする
+--     ← staff-review.sql の関数をここで上書きする（唯一の上書き）。staff-review.sql を流し直したら、このファイルも流し直す
+--
 -- 守ること（本番と同じ）:
---   承認制（返事も問いも approved = false で入る。載せるのは staff_decide だけ）
+--   返事も問いも approved = false で入る。載せるのは staff_decide と、live のときの agy_decide（決まりに当たらず Agy が通したもの）だけ
 --   相談先が要る言葉（toi_line_is_sos）を含む問いは、残さずに断る（画面は相談先を出す）。判定は DB の1か所
 --   名前・メール・LINE の ID は取らない。端末は client_hash（web-push.sql と同じ決まり）
 --   大人と中高生を個別につながない（返事は問いの下に並ぶだけ。お礼はどの返事へのものか大人に出さない）
 --
--- 流す順: schema.sql → line-notify.sql → line-sync.sql → web-push.sql → app-standalone.sql → staff-review.sql → このファイル。
+-- 流す順: schema.sql → line-notify.sql → line-sync.sql → web-push.sql → app-standalone.sql → staff-review.sql → agy-review.sql → このファイル。
 -- 何度流しても同じ結果になる。秘密の値は持たない。
 
 do $$ begin
   if to_regproc('public.toi_line_is_sos') is null then raise exception 'line-sync.sql を先に流してください'; end if;
   if to_regproc('public.toi_app_hashes') is null then raise exception 'app-standalone.sql を先に流してください'; end if;
   if to_regproc('public.staff_decide') is null then raise exception 'staff-review.sql を先に流してください'; end if;
+  if to_regclass('public.review_marks') is null then raise exception 'agy-review.sql を先に流してください'; end if;
 end $$;
 
 -- ---------------------------------------------------------------- 列・立場・表
@@ -166,8 +173,17 @@ begin
   end if;
   select * into v_old from answers where question_id = p_question_id and client_hash = any(v_hashes) order by created_at desc limit 1;
   if found then
-    if v_old.rejected_at is null then return jsonb_build_object('ok', false, 'reason', 'already'); end if;
+    -- 書き直せるのは、運営が「載せない」にしたもの・Agy が下げたもの（live のとき）だけ
+    if v_old.approved or (v_old.rejected_at is null and toi_next_agy_hidden('answer', v_old.id) is null) then
+      return jsonb_build_object('ok', false, 'reason', 'already');
+    end if;
+    -- 記録の引き金（agy-review.sql）は、ここでは黙らせる（運営の「取り消し」と取りちがえないよう、下で「書いた人が書き直した」と残す）
+    perform set_config('toi.actor', 'agy', true);
     update answers set body = v_body, rejected_at = null, reject_reason = null, created_at = now() where id = v_old.id;
+    perform set_config('toi.actor', '', true);
+    -- 読んだ印を消す: Agy がもう一度、新しい文を読む。取り出し中の古い判定が書き戻されても、印が無いので何も変わらない
+    delete from review_marks where kind = 'answer' and target_id = v_old.id;
+    insert into review_log (kind, target_id, actor, action) values ('answer', v_old.id, 'author', 'revise');
     return jsonb_build_object('ok', true, 'id', v_old.id, 'revised', true);
   end if;
   if not toi_next_rate_ok(p_client_hash, 'reply') then return jsonb_build_object('ok', false, 'reason', 'rate'); end if;
@@ -210,8 +226,8 @@ begin
   return jsonb_build_object(
     'questions', coalesce((select jsonb_agg(jsonb_build_object(
         'id', q.id, 'body', q.body, 'feel', q.feel, 'created_at', q.created_at,
-        'status', case when q.approved then 'live' when q.rejected_at is not null then 'held' else 'pending' end,
-        'reason', case when q.rejected_at is not null then q.reject_reason end,
+        'status', case when q.approved then 'live' when q.rejected_at is not null or toi_next_agy_hidden('question', q.id) is not null then 'held' else 'pending' end,
+        'reason', case when q.approved then null when q.rejected_at is not null then q.reject_reason else toi_next_agy_hidden('question', q.id) end,
         'answers', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'body', a.body, 'role', coalesce(r.label, '匿名'), 'created_at', a.created_at,
                                                     'thanked', (select t.sticker from answer_thanks t where t.answer_id = a.id),
                                                     'thankable', toi_push_hash_ok(a.client_hash))
@@ -221,8 +237,8 @@ begin
       ) order by q.created_at desc) from questions q where q.client_hash = any(v_hashes)), '[]'::jsonb),
     'replies', coalesce((select jsonb_agg(jsonb_build_object(
         'id', a.id, 'question_id', a.question_id, 'question_body', q.body, 'body', a.body, 'created_at', a.created_at,
-        'status', case when a.approved then 'live' when a.rejected_at is not null then 'held' else 'pending' end,
-        'reason', case when a.rejected_at is not null then a.reject_reason end
+        'status', case when a.approved then 'live' when a.rejected_at is not null or toi_next_agy_hidden('answer', a.id) is not null then 'held' else 'pending' end,
+        'reason', case when a.approved then null when a.rejected_at is not null then a.reject_reason else toi_next_agy_hidden('answer', a.id) end
       ) order by a.created_at desc) from answers a join questions q on q.id = a.question_id
        where a.client_hash = any(v_hashes) and a.role_id = 'adult'), '[]'::jsonb),
     'thanks', coalesce((select jsonb_agg(jsonb_build_object('sticker', t.sticker, 'created_at', t.created_at) order by t.created_at)
@@ -336,10 +352,67 @@ $$;
 drop trigger if exists next_adult_published on answers;
 create trigger next_adult_published after update of approved on answers for each row execute function toi_next_on_adult_published();
 
+-- ---------------------------------------------------------------- 載せる前の確かめ（Agy）とのつなぎ
+
+-- 記録に「書いた人が書き直した」を足す（agy-review.sql の表の決まりを広げる。流し直しても同じ）
+alter table review_log drop constraint if exists review_log_actor_check;
+alter table review_log add constraint review_log_actor_check check (actor in ('rule', 'agy', 'person', 'author'));
+alter table review_log drop constraint if exists review_log_action_check;
+alter table review_log add constraint review_log_action_check
+  check (action in ('hide', 'pass', 'unsure', 'approve', 'reject', 'restore', 'unpublish', 'revise'));
+
+-- Agy が下げて、まだ保留の箱にあるなら理由の印（'agy:personal' など）。live のときだけ（shadow では、載せるかを決めるのは人なので出さない）
+create or replace function toi_next_agy_hidden(p_kind text, p_id uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select 'agy:' || m.reason
+    from review_marks m
+   where toi_agy_mode() = 'live' and m.kind = p_kind and m.target_id = p_id
+     and m.state = 'done' and m.verdict = 'hide'
+     and case p_kind
+           when 'question' then exists (select 1 from questions q where q.id = p_id and not q.approved and q.rejected_at is null)
+           else exists (select 1 from answers a where a.id = p_id and not a.approved and a.rejected_at is null) end;
+$$;
+
+-- 運営への「承認待ち」の数（staff-review.sql の上書き）。
+-- live: Agy が読んで止めたもの（下げる・分からない・決まりに当たった・通したのに載らなかった）と、6時間だれも読んでいないもの（見回りが止まっている）だけ。
+--       Agy が通して載ったもの・これから読むものでは、運営に知らせない（朝夜の知らせ・#staff の数がこれを使う）
+-- off／shadow: いままでどおり、載っていないもの全部
+create or replace function toi_review_pending() returns int
+language sql stable security definer set search_path = public as $$
+  select case when toi_agy_mode() <> 'live' then
+    ((select count(*) from questions where not approved and rejected_at is null)
+   + (select count(*) from answers   where not approved and rejected_at is null))::int
+  else (select count(*)::int from (
+      select 'question'::text as kind, id, created_at from questions where not approved and rejected_at is null
+      union all
+      select 'answer', id, created_at from answers where not approved and rejected_at is null) x
+    left join review_marks m on m.kind = x.kind and m.target_id = x.id
+   where m.state in ('rule', 'done')
+      or (coalesce(m.state, 'taken') = 'taken' and x.created_at < now() - interval '6 hours'))
+  end;
+$$;
+
+-- 運営の画面に、Agy の読み（決まりで保留／下げた＋理由／分からない／まだ読んでいない）を出すため。保留の箱にあるものだけ
+create or replace function staff_agy_marks(p_token text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  perform toi_staff_device(p_token);
+  return jsonb_build_object('mode', toi_agy_mode(), 'marks', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', m.kind, 'id', m.target_id, 'state', m.state, 'verdict', m.verdict,
+                                        'reason', m.reason, 'flags', to_jsonb(m.flags)))
+      from review_marks m
+     where (m.kind = 'question' and exists (select 1 from questions q where q.id = m.target_id and not q.approved and q.rejected_at is null))
+        or (m.kind = 'answer'   and exists (select 1 from answers a   where a.id = m.target_id and not a.approved and a.rejected_at is null))
+  ), '[]'::jsonb));
+end;
+$$;
+
 -- ---------------------------------------------------------------- 権限
 
 revoke all on function toi_next_reason_ok(text, text), toi_next_rate_ok(text, text), toi_next_rate_log(text, text), toi_next_contact(text),
-  toi_next_clear_reason(), toi_next_on_adult_published() from public, anon, authenticated;
+  toi_next_clear_reason(), toi_next_on_adult_published(), toi_next_agy_hidden(text, uuid) from public, anon, authenticated;
+revoke execute on function toi_review_pending() from public, anon, authenticated;
 grant execute on function next_questions(text), next_question(uuid), next_ask(text, text, text, boolean),
   next_reply(text, uuid, text), next_thank(text, uuid, text), next_mine(text), staff_reason(text, text, uuid, text),
-  next_report(text, uuid, text), staff_reports(text), staff_report_done(text, bigint), staff_unreasoned(text) to anon, authenticated;
+  next_report(text, uuid, text), staff_reports(text), staff_report_done(text, bigint), staff_unreasoned(text),
+  staff_agy_marks(text) to anon, authenticated;

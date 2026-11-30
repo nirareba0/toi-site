@@ -4,7 +4,8 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createHash, randomBytes } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -24,6 +25,8 @@ const rejects = (p, code) => assert.rejects(p, (e) => e.message.includes(code));
 const H = (n) => String(n).repeat(32).slice(0, 32);
 const TEEN = H('a'), ADULT = H('b'), OTHER = H('c'), TEEN_APP = H('d');
 const TOKEN = 'f'.repeat(64);
+const AGY = '7'.repeat(64);
+const sha = (t) => createHash('sha256').update(t).digest('hex');
 const EP = (n) => `https://fcm.googleapis.com/fcm/send/next${n}`;
 
 const SUPPORT = `
@@ -67,8 +70,10 @@ before(async () => {
   await db.exec(SUPPORT);
   for (const f of ORDER) await db.exec(read(f));
   await db.exec(LINE_STUB);
-  for (const f of ['web-push.sql', 'app-standalone.sql', 'staff-review.sql', 'proto-base.sql', 'proto-base.sql']) await db.exec(read(f));
-  for (const f of ['staff-review.sql', 'app-standalone.sql', 'web-push.sql']) await db.exec(read(f));   // あとから流し直しても残る
+  for (const f of ['web-push.sql', 'app-standalone.sql', 'staff-review.sql', 'agy-review.sql', 'proto-base.sql', 'proto-base.sql']) await db.exec(read(f));
+  // あとから流し直しても残る（staff-review.sql を流し直したら proto-base.sql も流し直す。toi_review_pending を上書きしているため）
+  for (const f of ['staff-review.sql', 'app-standalone.sql', 'web-push.sql', 'agy-review.sql', 'proto-base.sql']) await db.exec(read(f));
+  await one('toi_agy_register($1, $2)', [sha(AGY), 'test']);
   await db.exec(`update push_settings set value = '24' where key = 'quiet_from_jst'; update push_settings set value = '0' where key = 'quiet_until_jst'`);
   // 運営の端末を1つ登録しておく
   const r = await rpc('staff_pair_start($1, $2)', [TOKEN, null]);
@@ -82,6 +87,8 @@ test('流す順: staff-review.sql が無ければ止まる', async () => {
   await bare.exec(LINE_STUB);
   for (const f of ['web-push.sql', 'app-standalone.sql']) await bare.exec(read(f));
   await assert.rejects(bare.exec(read('proto-base.sql')), /staff-review\.sql を先に/);
+  await bare.exec(read('staff-review.sql'));
+  await assert.rejects(bare.exec(read('proto-base.sql')), /agy-review\.sql を先に/);
   await bare.close();
 });
 
@@ -258,4 +265,147 @@ test('運営: 「載せない」のあと理由を選ばずに閉じても、あ
   await reason('answer', a, 'identify');
   u = await rpc('staff_unreasoned($1)', [TOKEN]);
   assert.equal(u.some((x) => x.id === a), false);
+});
+
+// ---------------------------------------------------------------- 載せる前の確かめ（Agy）とのつなぎ（2026-11-30）
+
+const setMode = (m) => db.exec(`update push_settings set value = '${m}' where key = 'agy_mode'`);
+const agyTake = (limit = 50) => rpc('agy_take($1, $2)', [AGY, limit]);
+const agyDecide = (kind, id, verdict, reason = 'none') => rpc('agy_decide($1, $2, $3, $4, $5)', [AGY, kind, id, verdict, reason]);
+const pending = () => one('toi_review_pending()');
+// 見回り役（scripts/agy-worker.mjs）を、PGlite を相手に回す。判定役は差し替える（Agy は呼ばない）
+const workerRpc = (fn, args) => {
+  const keys = Object.keys(args);
+  return rpc(`${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')})`, keys.map((k) => args[k]));
+};
+const { runOnce } = await import(pathToFileURL(path.join(dir, '..', '..', 'scripts', 'agy-worker.mjs')).href);
+const patrol = (judge) => runOnce({ rpc: workerRpc, judge, token: AGY, limit: 50 });
+// 判定役に渡るのは本文だけ（id は渡さない）。だから本文で見分ける
+const judgeBy = (pick) => async (it) => pick(it) ?? { verdict: 'pass', reason: 'none' };
+const settle = () => patrol(judgeBy(() => null));   // ほかのテストの残りを先に読み終えておく（数を比べる前）
+async function live(fn) { await setMode('live'); try { await fn(); } finally { await setMode('shadow'); } }
+// 毎回新しい大人の端末を使う（同じ端末から30分に3件以上は「連投」の決まりで保留になるため）
+let AD, AD2;
+const fresh = () => randomBytes(16).toString('hex');
+async function approvedQuestion(body) {
+  AD = fresh(); AD2 = fresh();
+  const q = (await ask(TEEN, body, 'moyamoya')).id;
+  await decide('question', q, 'approve');
+  return q;
+}
+
+test('Agy（live）: 運営が見なくても、Agy が通した大人の返事は載り、大人に「載った」・問いを書いた子に「返事」が届く', async () => live(async () => {
+  await resetRate(); await clearOutbox();
+  const q = await approvedQuestion('なんで夜になると不安になるの？');
+  await subscribe(EP(11), AD); await subscribe(EP(12), TEEN);
+  const before = await pending();
+  const a = (await replyTo(AD, q, LONG)).id;
+  assert.equal(await pending(), before, 'Agy がまだ読んでいない返事では、運営の「承認待ち」は増えない');
+  const s = await patrol(judgeBy(() => null));
+  assert.ok(s.published >= 1, JSON.stringify(s));
+  assert.equal(await one('approved from answers where id = $1', [a]), true);
+  const ob = await outbox();
+  assert.ok(ob.some(([e, k]) => e === EP(11) && k === 'published'), JSON.stringify(ob));
+  assert.ok(ob.some(([e, k]) => e === EP(12) && k === 'reply'), JSON.stringify(ob));
+  assert.equal((await mine(AD)).replies.find((x) => x.id === a).status, 'live');
+  assert.equal(await one("count(*)::int from review_log where target_id = $1 and actor = 'agy' and action = 'pass' and mode = 'live'", [a]), 1);
+}));
+
+test('Agy（live）: 下げた返事は大人に理由が出て書き直せる → 印が消えて読み直す → 通れば載る。運営の数には下げた間だけ入る', async () => live(async () => {
+  await resetRate();
+  const q = await approvedQuestion('なんで知らない人と話すのはこわいの？');
+  await settle();
+  const p0 = await pending();
+  const a = (await replyTo(AD, q, 'わたしは、こわいのは当たり前だと思う。でも話してみると案外ふつう。')).id;
+  await patrol(judgeBy((it) => (it.body.includes('案外') ? { verdict: 'hide', reason: 'contact' } : null)));
+  assert.equal(await one('approved from answers where id = $1', [a]), false);
+  let r = (await mine(AD)).replies.find((x) => x.id === a);
+  assert.deepEqual([r.status, r.reason], ['held', 'agy:contact']);
+  assert.equal(await pending(), p0 + 1, 'Agy が下げたものは運営の「承認待ち」に入る');
+  const mk = (await rpc('staff_agy_marks($1)', [TOKEN])).marks.find((x) => x.id === a);
+  assert.deepEqual([mk.state, mk.verdict, mk.reason], ['done', 'hide', 'contact']);
+  await rejects(rpc('staff_agy_marks($1)', ['0'.repeat(64)]), 'not_staff');
+
+  const rw = await replyTo(AD, q, 'わたしは、こわいのは当たり前だと思う。少しずつ慣れていけばいいよ。');
+  assert.deepEqual([rw.ok, rw.revised], [true, true]);
+  r = (await mine(AD)).replies.find((x) => x.id === a);
+  assert.deepEqual([r.status, r.reason], ['pending', null]);
+  assert.equal(await one("count(*)::int from review_marks where kind = 'answer' and target_id = $1", [a]), 0, '読んだ印が消える');
+  assert.equal(await one("count(*)::int from review_log where target_id = $1 and actor = 'author' and action = 'revise'", [a]), 1);
+  assert.equal(await one("count(*)::int from review_log where target_id = $1 and actor = 'person'", [a]), 0, '書き直しを運営の決めと取りちがえない');
+  assert.equal(await pending(), p0);
+  await patrol(judgeBy(() => null));
+  assert.equal(await one('approved from answers where id = $1', [a]), true);
+}));
+
+test('Agy（live）: 取り出したあとに運営が載せない → 大人が書き直す → 古い判定が書き戻されても、読んでいない新しい文は載らない', async () => live(async () => {
+  await resetRate();
+  const q = await approvedQuestion('なんでお金はたまらないの？');
+  const a = (await replyTo(AD, q, 'わたしは、使い道を先に決めるとたまりやすいと思う。')).id;
+  const t = await agyTake();
+  assert.ok(t.items.some((x) => x.id === a));
+  await decide('answer', a, 'reject');
+  await replyTo(AD, q, 'わたしは、まず財布に入れる額を決めるといいと思う。あなたは？');
+  const d = await agyDecide('adult', a, 'pass');
+  assert.equal(d.published, false);
+  assert.equal(await one('approved from answers where id = $1', [a]), false);
+  await patrol(judgeBy(() => null));   // 新しい文をあらためて読んで通す
+  assert.equal(await one('approved from answers where id = $1', [a]), true);
+}));
+
+test('Agy（live）: 決まりに当たった返事は Agy に渡さず、載らない。運営の数に入る', async () => live(async () => {
+  await resetRate();
+  const q = await approvedQuestion('なんで先生によって言うことがちがうの？');
+  await settle();
+  const p0 = await pending();
+  const a = (await replyTo(AD, q, 'わたしは、田中さんみたいに理由を聞いてみるのがいいと思う。')).id;
+  let seen = false;
+  await patrol(async (it) => { if (it.body.includes('田中さん')) seen = true; return { verdict: 'pass', reason: 'none' }; });
+  assert.equal(seen, false, '決まりで保留にしたものは判定役に渡らない');
+  assert.equal(await one('approved from answers where id = $1', [a]), false);
+  assert.equal(await one("state from review_marks where kind = 'answer' and target_id = $1", [a]), 'rule');
+  assert.equal(await pending(), p0 + 1);
+  assert.equal((await mine(AD)).replies.find((x) => x.id === a).status, 'pending', '決まりの保留は、運営が見るまで「確かめ中」');
+}));
+
+test('Agy（live）: 判定役が答えを返せなかったら書き戻さず、取り出しが切れたら読み直す。「分からない」は運営へ', async () => live(async () => {
+  await resetRate();
+  const q = await approvedQuestion('なんで眠い日と眠くない日があるの？');
+  const body = 'わたしは、前の日に何をしたかで変わる気がします。';
+  const a = (await replyTo(AD, q, body)).id;
+  let s = await patrol(judgeBy((it) => (it.body === body ? { verdict: 'unsure', reason: 'other', failed: true } : null)));
+  assert.ok(s.retry >= 1);
+  assert.equal(await one("state from review_marks where kind = 'answer' and target_id = $1", [a]), 'taken', '書き戻していない');
+  assert.equal(await one("count(*)::int from review_log where target_id = $1 and actor = 'agy'", [a]), 0);
+  await db.exec(`update review_marks set taken_until = now() - interval '1 minute' where target_id = '${a}'`);   // 10分たった
+  const p0 = await pending();
+  s = await patrol(judgeBy((it) => (it.body === body ? { verdict: 'unsure', reason: 'other' } : null)));
+  assert.equal(await one("verdict from review_marks where kind = 'answer' and target_id = $1", [a]), 'unsure');
+  assert.equal(await pending(), p0 + 1, '分からないは運営へ');
+  const r = (await mine(AD)).replies.find((x) => x.id === a);
+  assert.deepEqual([r.status, r.reason], ['pending', null], '分からないは書いた人には「確かめ中」のまま');
+}));
+
+test('Agy（live）: 6時間だれも読んでいない（見回りが止まっている）ものは、運営の数に入る', async () => live(async () => {
+  await resetRate();
+  const q = await approvedQuestion('なんで朝ごはんを食べないとだめなの？');
+  const p0 = await pending();
+  const a = (await replyTo(AD, q, 'わたしは、食べない日があってもいいと思う。')).id;
+  assert.equal(await pending(), p0);
+  await db.exec(`update answers set created_at = now() - interval '7 hours' where id = '${a}'`);
+  assert.equal(await pending(), p0 + 1);
+}));
+
+test('Agy（shadow）: 判定は残すが載せない。下げても書いた人には出さず、書き直しもできない（決めるのは運営）', async () => {
+  await resetRate();
+  const q = await approvedQuestion('なんで夏休みは短く感じるの？');
+  const a = (await replyTo(AD, q, 'わたしは、楽しい時間は早く過ぎるからだと思う。')).id;
+  const b = (await replyTo(AD2, q, 'わたしも、楽しいと時間が早いと思う。なんでだろうね。')).id;
+  const s = await patrol(judgeBy((it) => (it.body.startsWith('わたしも、楽しいと') ? { verdict: 'hide', reason: 'other' } : null)));
+  assert.equal(s.mode, 'shadow'); assert.equal(s.published, 0);
+  assert.equal(await one('approved from answers where id = $1', [a]), false);
+  const r = (await mine(AD2)).replies.find((x) => x.id === b);
+  assert.deepEqual([r.status, r.reason], ['pending', null]);
+  assert.deepEqual(await replyTo(AD2, q, 'わたしも、楽しいと時間が早いと思う。書き直しです。'), { ok: false, reason: 'already' });
+  assert.equal(await one('verdict from review_marks where target_id = $1', [b]), 'hide', '判定は残る（あとで運営の決めと比べる）');
 });
