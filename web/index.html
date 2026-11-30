@@ -69,23 +69,18 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .who-tag{margin-left:auto;font-size:.74rem;font-weight:700;color:var(--ink-2,#4a5870);background:#eef2f8;border-radius:999px;padding:.2rem .6rem}
 .who-tag:empty{display:none}
 /* 問いを出す側／答える側の行き来（2026-11-30 本人「回答者、問い出す側みたいなに行き来できるように」）。
-   見比べる間だけ ?ui= で3つの形を出す: a=上の切り替え・b=下の並びの端・c=はじめに2つの扉＋上の小さな札。決まったら1つだけ残す */
+   上に「問いを出す｜答える」の切り替え（3つの形から本人が a を選んだ・同日） */
 #roleSlot{display:contents}
 .role-seg{margin-left:auto;display:flex;background:#eef2f8;border-radius:999px;padding:3px;gap:2px}
 .role-seg button{border:0;background:none;border-radius:999px;font-family:var(--heading);font-weight:700;font-size:.8rem;padding:0 12px;min-height:38px;color:var(--muted)}
 .role-seg button[aria-pressed="true"]{background:var(--white);color:var(--blue);box-shadow:0 1px 3px rgba(32,48,71,.15)}
-.role-chip{margin-left:auto;display:flex;align-items:center;gap:4px;border:1px solid var(--border);background:var(--white);border-radius:999px;font-family:var(--heading);font-size:.78rem;font-weight:700;padding:0 12px;min-height:40px;color:var(--blue)}
-.role-chip svg{width:16px;height:16px}
-.bnav button.swap{border-left:1px solid var(--border);color:var(--blue)}
-/* 気持ちごとの入口（?feel=iraira など。カードの QR から来る）。?land=1 は1枚目に入口の札、?land=2 は札なしで強さの画面に帯 */
+/* 気持ちごとの入口（?feel=iraira など。カードの QR から来る）。1枚目にカードと同じ色・同じ問いかけの札（札と帯から本人が札を選んだ・同日） */
 .feel-land{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;background:var(--fc);border-radius:28px;padding:28px 18px 22px;margin-top:4px}
 .feel-land img{width:150px;height:120px}
 .feel-land h2{font-size:1.6rem;line-height:1.3}
 .feel-land .say{font-family:var(--heading);font-weight:700;font-size:1.05rem;line-height:1.55}
 .feel-land .facts{font-size:.8rem;color:var(--body);background:rgba(255,255,255,.72);border-radius:12px;padding:6px 12px}
 .feel-land .btn{min-width:220px}
-.feel-band{display:flex;align-items:center;gap:10px;background:var(--fc);border-radius:16px;padding:10px 12px;font-family:var(--heading);font-weight:700;font-size:.92rem;line-height:1.45}
-.feel-band img{width:52px;height:42px;flex:none}
 .lead-in{font-size:.92rem;color:var(--muted);margin-top:-8px}
 .head .home{margin-left:auto;border:1px solid var(--border);background:var(--white);border-radius:999px;font-size:.8rem;font-weight:700;padding:4px 14px;min-height:44px;color:var(--muted)}
 
@@ -399,7 +394,6 @@ const NAV_ICON={
   cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 19a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.3A3.9 3.9 0 0 1 17.2 19Z"/><path d="M9.5 14h.01M14 14h.01"/></svg>',
   mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>',
-  swap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>', // Lucide arrow-left-right（ISC）
 };
 const MARK="assets/mark-kamo.png"; // 鴨のマーク（いまのサイトと同じ。11-30 に雲から替えた）
 document.getElementById("headMark").src=MARK;
@@ -477,9 +471,6 @@ const offlineMsg=()=>SV.error?'<p class="warn" role="status">いま、問いを�
 // 入口の指定（?e=teen&feel=nande&src=… 。#teen・#teen-nande・#adult-b・#staff でも入れる）
 // 前の画面の行き先も受ける: #question/<id>（LINE・検索のページ）→ その問い／#adults → 大人／#notes（中高生のノート・答えが載った知らせ）→ 前の画面
 let PICK="";
-// 見比べる間だけの切り替え（?ui=a|b|c・?land=1|2）。同じタブの中では覚えておく
-const UIV=(()=>{ try{ const v=new URLSearchParams(location.search).get("ui"); if(["a","b","c"].includes(v)) sessionStorage.setItem("np.ui",v); return sessionStorage.getItem("np.ui")||"a"; }catch(e){ return "a"; } })();
-const LANDV=(()=>{ try{ const v=new URLSearchParams(location.search).get("land"); if(["1","2"].includes(v)) sessionStorage.setItem("np.land",v); return sessionStorage.getItem("np.land")||"1"; }catch(e){ return "1"; } })();
 const ROLE={teen:"問いを出す",adult:"答える"};
 // 気持ちごとの入口の言葉。重い気持ち（heavy）は、入口でも話せるところを出す
 const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしいこと、あった？",heavy:1},moyamoya:{h:"もやもや、してる？"},fuan:{h:"ふあん、ある？",heavy:1},tsukare:{h:"つかれてる？",heavy:1},nande:{h:"「なんで？」が、ある？"}};
@@ -502,8 +493,8 @@ const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしい�
   else if(e==="teen"){ const inFlow=S.entry==="teen"&&S.teenTab==="feel"&&(S.tf.step>1||S.tf.feel); S.entry="teen";
     if(!inFlow){ if(S.metrics.teenFirst){ S.teenTab="home"; } else { S.teenTab="feel"; S.tf=newTf(feel==="nande"?"nande":null,true); } } }
   if(e==="adult"){ S.entry="adult"; S.adultTab="today"; if(t&&ADULT_TYPES[t]) S.adultType=t; }
-  // 何も指定が無ければ問いを出す側から（答える側はチラシ・サイトの URL か、上の切り替えから）。案 c だけ、はじめに2つの扉を出す
-  if(!S.entry&&UIV!=="c"){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; }
+  // 何も指定が無ければ問いを出す側から（答える側はチラシ・サイトの URL か、上の切り替えから）
+  if(!S.entry){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; }
   save();
 })();
 
@@ -550,10 +541,9 @@ let lastStepKey="", lastRender=0;
 function render(){
   const inFlow=S.entry==="teen"&&S.teenTab==="feel";
   document.body.classList.toggle("flow",inFlow);
-  const role=S.entry==="teen"||S.entry==="adult", other=S.entry==="teen"?"adult":"teen";
-  $("#whoTag").textContent=S.entry==="staff"?"運営":(UIV==="b"&&role)?ROLE[S.entry]+"側":"";
-  $("#roleSlot").innerHTML=!role?'':UIV==="a"?'<div class="role-seg" role="group" aria-label="使い方の切り替え">'+["teen","adult"].map(r=>'<button type="button" data-role="'+r+'" aria-pressed="'+(S.entry===r)+'">'+ROLE[r]+'</button>').join("")+'</div>'
-    :UIV==="c"?'<button type="button" class="role-chip" data-role="'+other+'">'+NAV_ICON.swap+ROLE[other]+'側へ</button>':'';
+  const role=S.entry==="teen"||S.entry==="adult";
+  $("#whoTag").textContent=S.entry==="staff"?"運営":"";
+  $("#roleSlot").innerHTML=!role?'':'<div class="role-seg" role="group" aria-label="使い方の切り替え">'+["teen","adult"].map(r=>'<button type="button" data-role="'+r+'" aria-pressed="'+(S.entry===r)+'">'+ROLE[r]+'</button>').join("")+'</div>';
   let h='';
   if(!S.entry) h+=doorsView();
   else if(S.entry==="teen") h+=inFlow?teenFlow():teenHome();
@@ -583,9 +573,7 @@ function renderNav(){
   if(S.entry==="adult") items=[["today","今日の問い","mail",false],["note","ノート","note",S.newThanks||myReplies().some(({r})=>r.status==="held")]];
   if(!items.length){ nav.hidden=true; return; }
   nav.hidden=false; const cur=S.entry==="teen"?S.teenTab:S.adultTab;
-  const other=S.entry==="teen"?"adult":"teen";
-  nav.innerHTML='<div class="bnav-in">'+items.map(([k,l,ic,dot])=>'<button type="button" data-tab="'+k+'"'+(cur===k?' aria-current="page"':'')+'>'+NAV_ICON[ic]+(dot?'<span class="dot" aria-label="新しいお知らせ"></span>':'')+l+'</button>').join("")+
-    (UIV==="b"?'<button type="button" class="swap" data-role="'+other+'">'+NAV_ICON.swap+ROLE[other]+'側へ</button>':'')+'</div>';
+  nav.innerHTML='<div class="bnav-in">'+items.map(([k,l,ic,dot])=>'<button type="button" data-tab="'+k+'"'+(cur===k?' aria-current="page"':'')+'>'+NAV_ICON[ic]+(dot?'<span class="dot" aria-label="新しいお知らせ"></span>':'')+l+'</button>').join("")+'</div>';
 }
 
 // ---- 中高生: ノート ----
@@ -668,14 +656,12 @@ function teenFlow(){
     '<p class="bigq">'+esc(t.q)+'</p><p>この問いは、ここで考えるより、いま話せるところのほうが合っていると思う。</p>'+crisisCard()+
     '<div class="row"><button type="button" class="btn btn-primary" data-fin2="keep">ノートにしまう</button><button type="button" class="btn-link" data-act="unstop">言葉を直す</button></div>'+
     '<p class="help">この問いは、大人には届けていない。どこにも送っていない。</p>';
-  // 気持ちの入口から来た1枚目（案 land=1）。まだ何も選んでいない・書いていないときだけ
+  // 気持ちの入口から来た1枚目。まだ何も選んでいない・書いていないときだけ
   const L=t.land&&fe?LAND[t.feel]:null, say=t.feel==="nande"?'その「なんで？」、<br>投稿してみない？':'その「'+(fe?fe.name:"")+'」、<br>「なんで？」にして投稿してみない？';
-  if(L&&LANDV==="1"&&!t.before&&!t.q.trim()&&(t.step===2||t.step===4))
+  if(L&&!t.before&&!t.q.trim()&&(t.step===2||t.step===4))
     return '<section class="feel-land" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'"><img src="'+fe.img+'" alt=""><h2 id="stepTitle" tabindex="-1">'+L.h+'</h2><p class="say">'+say+'</p>'+
       '<p class="facts">3分・名前はいらない・届けるかは自分で決める</p><button type="button" class="btn btn-primary" data-act="landgo">やってみる</button></section>'+
       '<p class="help" style="text-align:center"><button type="button" class="btn-link" data-act="landother">ほかの気持ちから選ぶ</button></p>'+(L.heavy?softLine():'');
-  const band=L&&LANDV==="2"&&(t.step===2||t.step===4)?'<div class="feel-band" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'"><img src="'+fe.img+'" alt=""><span>'+L.h+'<br>'+(t.feel==="nande"?'投稿してみない？':'「なんで？」にして、投稿してみない？')+'</span></div>':'';
-  h+=band;
   if(t.step===1){
     h+='<h2 class="stephead" id="stepTitle" tabindex="-1">いま、どんな気持ち？</h2>'+(S.metrics.teenFirst?'':'<p class="lead-in">気持ちを1つ選んで、3分で「なんで？」にして、自分で答えてみる。名前はいらない。</p>');
     h+='<div class="feels" role="group" aria-label="気持ち">'+FEEL_KEYS.map(k=>'<button type="button" class="feel" data-feel="'+k+'"><img src="'+FEELS[k].img+'" alt=""><span>'+FEELS[k].name+'</span><small>'+FEELS[k].sub+'</small></button>').join("")+'</div>';
@@ -683,7 +669,7 @@ function teenFlow(){
     h+='<details class="why"><summary>なんでこれやるの？</summary>気持ちに名前をつけると、少し落ちつくことがあります。</details>';
   }
   if(t.step===2){
-    if(!band) h+='<div class="feel-hero"><img src="'+fe.img+'" alt=""></div>';
+    h+='<div class="feel-hero"><img src="'+fe.img+'" alt=""></div>';
     h+='<h2 class="stephead" id="stepTitle" tabindex="-1" style="text-align:center">「'+fe.name+'」は、いまどのくらい？</h2>';
     h+='<div class="scale" role="group" aria-label="強さ" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'">'+[1,2,3,4,5].map(i=>'<button type="button" data-before="'+i+'" aria-pressed="'+(t.before===i)+'"><span class="dot" style="width:'+(8+i*4)+'px;height:'+(8+i*4)+'px"></span>'+LEVELS[i-1]+'</button>').join("")+'</div>';
     h+='<div class="row"><button type="button" class="btn-link" data-act="tback">もどる</button></div>';
