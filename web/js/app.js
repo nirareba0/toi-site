@@ -839,7 +839,7 @@ async function renderInbox() {
 
           if (q.status === "pending") {
             statusBadgeHtml = '<span class="badge badge-status-pending">スタッフ確認中</span>';
-            statusExplain = "スタッフが内容を確認しています。まだ公開されていません。";
+            statusExplain = "決まりと AI が内容を確かめています（気になるものは運営が読みます）。まだ公開されていません。";
           } else if (q.status === "waiting") {
             statusBadgeHtml = '<span class="badge badge-status-waiting">公開中・返事待ち</span>';
             statusExplain = "公開されました。大人の返事を待っています。";
@@ -1100,7 +1100,7 @@ function answerFormHtml(questionId) {
         <p id="answer-helper" class="exact-helper-text">あなただけのノートに残ります。「みんなに見せる」を選ばないかぎり、だれにも見せません。</p>
         <label class="checkbox-agree-label answer-share-label">
           <input type="checkbox" class="checkbox-agree-input" name="share">
-          <span>みんなに見せる（スタッフが確かめてから、その問いの下に名前なしで「中高生」として載ります）</span>
+          <span>みんなに見せる（決まりと AI が確かめてから、その問いの下に名前なしで「中高生」として載ります）</span>
         </label>
         <button type="submit" class="btn btn-primary btn-block">ノートに残す</button>
         <button type="button" class="btn-text answer-reset">やめて消す</button>
@@ -1270,9 +1270,9 @@ function answerDoneHtml(noteId, { share, shared, shareReason, next }) {
   return `
     <div class="answer-done paper-settle-animation">
       <h3 class="answer-done-title" tabindex="-1">ノートに残しました</h3>
-      ${shared ? `<p class="notify-text">サイトに送りました。スタッフが確かめてから、その問いの下に「中高生」として載ります（名前は出ません）。${granted ? "載ったら、この端末に知らせます。" : ""}</p>`
+      ${shared ? `<p class="notify-text">サイトに送りました。決まりと AI が確かめてから、その問いの下に「中高生」として載ります（名前は出ません）。${granted ? "載ったら、この端末に知らせます。" : ""}</p>`
         : share ? `<p class="notify-error" role="alert">サイトには送れませんでした。${escapeHtml(reasonText(shareReason))}</p>`
-        : `<p class="notify-text">ほかの人にも読んでほしくなったら「みんなに見せる」を押してね（スタッフが確かめてから、サイトに名前なしで載ります）。</p>`}
+        : `<p class="notify-text">ほかの人にも読んでほしくなったら「みんなに見せる」を押してね（決まりと AI が確かめてから、サイトに名前なしで載ります）。</p>`}
       <div class="answer-done-actions">
         ${shared ? "" : `<button type="button" class="btn btn-outline btn-sm btn-share-note" data-id="${escapeHtml(noteId)}">みんなに見せる</button>`}
         ${next ? `<button type="button" class="btn btn-secondary btn-sm btn-next-question">次の問い</button>` : ""}
@@ -1307,7 +1307,7 @@ function bindShareButtons(root) {
       }
       if (r?.ok) {
         btn.remove();
-        if (out) out.textContent = "サイトに送りました。スタッフが確かめてから、名前なしで「中高生」として載ります。";
+        if (out) out.textContent = "サイトに送りました。決まりと AI が確かめてから、名前なしで「中高生」として載ります。";
         announce("サイトに送りました。");
       } else {
         btn.disabled = false;
@@ -1565,7 +1565,7 @@ async function renderAppNotes() {
     <div class="inbox-container">
       <div class="inbox-header">
         <h1 id="notes-heading" class="inbox-h1" tabindex="-1">自分のノート</h1>
-        <p class="inbox-desc">この端末で問いに答えたことが残ります。読めるのはあなただけです（「みんなに見せる」を選んだものは、スタッフが確かめてからサイトに載ります）。</p>
+        <p class="inbox-desc">この端末で問いに答えたことが残ります。読めるのはあなただけです（「みんなに見せる」を選んだものは、決まりと AI が確かめてからサイトに載ります）。</p>
       </div>
       <div class="inbox-list">
         ${notes === null ? `
@@ -1911,7 +1911,7 @@ function renderAbout() {
 
         <h2 class="about-subtitle">安心して使えるように</h2>
         <ul class="about-p" style="padding-left:1.2em">
-          <li>名前・学校名は出しません。問いも返事も、運営が読んでから載せます。</li>
+          <li>名前・学校名は出しません。問いも返事も、決まりと AI（Google の Gemini）が確かめてから載せます。気になるものは運営が読みます。</li>
           <li>大人と中高生が、1対1で連絡を取り合うことはありません。</li>
           <li>LINE のトークは、人が読んでいません。つらいときは、相談窓口につないでください（ページのいちばん下にあります）。</li>
         </ul>
@@ -1991,7 +1991,7 @@ function renderAdults() {
         <h2 class="about-subtitle">返事を書く大人になる</h2>
         <p class="about-p">
           届いた問いを1つずつお送りします。答えを押しつけず「わたしはこう思う」で書いてもらえれば十分です。
-          返事は運営が読んでから載せます。名前や連絡先は出しません。中高生と個別に連絡を取ることはありません。
+          返事は、決まりと AI が確かめてから載せます。気になるものは運営が読みます。名前や連絡先は出しません。中高生と個別に連絡を取ることはありません。
         </p>
 
         <h2 class="about-subtitle">学校・地域の場で「問いの時間」</h2>
