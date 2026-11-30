@@ -400,7 +400,7 @@ const REASON={question:{personal:"名前や学校など、だれか分かりそ�
 // Agy（載せる前に読む AI）が下げた理由。DB は 'agy:<種類>' で返す
 const AGY_REASON={personal:"名前や学校・住んでいる所など、だれか分かりそうな所がある",attack:"だれかを傷つける言い方に読める所がある",sexual:"性的な話に読める所がある",
   contact:"連絡先や会う誘いのように読める所がある",ad:"宣伝や勧誘に読める所がある",harm:"命や体の危険にかかわる話に読める所がある",other:"中高生に見せるには、気になる所がある"};
-function whyOf(kind,code){ if(!code) return {from:"",text:""}; if(code.indexOf("agy:")===0) return {from:"確かめた AI から",text:AGY_REASON[code.slice(4)]||AGY_REASON.other}; return {from:"運営から",text:(REASON[kind]||{})[code]||""}; }
+function whyOf(kind,code){ if(!code) return {from:"",text:""}; if(code==="agy:harm"&&kind==="question") return {from:"確かめた AI から",text:"つらい気持ちが書かれているように読めた"}; if(code.indexOf("agy:")===0) return {from:"確かめた AI から",text:AGY_REASON[code.slice(4)]||AGY_REASON.other}; return {from:"運営から",text:(REASON[kind]||{})[code]||""}; }
 const feelOf=f=>FEELS[f]?f:"nande";
 // サーバーのデータを、画面が使う形（問いと返事の一覧）に読み替える
 function buildQuestions(){
@@ -410,7 +410,7 @@ function buildQuestions(){
     const origin=x.has_asker?"web":x.source==="paper"?"paper":"borrowed";
     return {id:x.id,feel:feelOf(x.feel),rawFeel:x.feel||"",origin,text:x.body,from:"",credit:x.credit||"",mine:!!x.mine||!!m,status:"live",hasAsker:!!x.has_asker,replies:answers.map(a=>conv(a,myR.has(a.id)))}; });
   SV.mine.questions.forEach(m=>{ if(out.some(q=>q.id===m.id)) return;
-    out.push({id:m.id,feel:feelOf(m.feel),text:m.body,from:"",mine:true,status:m.status,holdWhy:whyOf("question",m.reason).text,holdFrom:whyOf("question",m.reason).from,hasAsker:true,replies:[]}); });
+    out.push({id:m.id,feel:feelOf(m.feel),text:m.body,from:"",mine:true,status:m.status,holdWhy:whyOf("question",m.reason).text,holdFrom:whyOf("question",m.reason).from,holdCode:m.reason||"",hasAsker:true,replies:[]}); });
   SV.mine.replies.forEach(r=>{ if(r.status==="live") return; let q=out.find(x=>x.id===r.question_id);
     if(!q){ q={id:r.question_id,feel:"nande",text:r.question_body,from:"",mine:false,status:"gone",hasAsker:false,replies:[]}; out.push(q); }
     q.replies.push({id:r.id,text:r.body,from:"地域の大人",mine:true,status:r.status,holdWhy:whyOf("answer",r.reason).text,holdFrom:whyOf("answer",r.reason).from,ack:!!S.acks[r.id]}); });
@@ -571,7 +571,7 @@ function teenHome(){
       '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'" style="min-height:36px;padding:2px 4px;font-size:.85rem">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
   h+='</section>';
-  if(mine.length) h+='<section class="sec"><h2>大人に届けた問い</h2><div class="list">'+mine.map(q=>'<div class="card"><span class="t">'+esc(q.text)+'</span><span class="meta">'+statusPill(q.status==="live"&&!q.replies.length?"waiting":q.status)+'</span>'+(q.status==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。言葉を直して届けるときは、「気持ちから」でもう一度。</span>':'')+'</div>').join("")+'</div></section>';
+  if(mine.length) h+='<section class="sec"><h2>大人に届けた問い</h2><div class="list">'+mine.map(q=>'<div class="card"><span class="t">'+esc(q.text)+'</span><span class="meta">'+statusPill(q.status==="live"&&!q.replies.length?"waiting":q.status)+'</span>'+(q.status==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>'+crisisCard():'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>').join("")+'</div></section>';
   h+='<section class="sec"><h2>切手帳</h2><p class="help">考えた日に1枚ふえます。何日つづいたかは数えません。</p>'+stampGrid(S.teenStamps)+'</section>';
   return h;
 }
@@ -970,7 +970,7 @@ function agyPill(it){
   if(!STAFF.mode||STAFF.mode==="off") return "";
   const mk=STAFF.marks[it.kind+":"+it.id];
   if(!mk||mk.state==="taken") return '<span class="pill wait">Agy はまだ読んでいない</span>';
-  if(mk.state==="rule") return '<span class="pill held">決まりで保留</span>';
+  if(mk.state==="rule") return '<span class="pill held">'+((mk.flags||[]).indexOf("retries")>=0?"Agy に3回下げられた書き直し":"決まりで保留")+'</span>';
   if(mk.verdict==="hide") return '<span class="pill held" style="white-space:normal;border-radius:12px">Agy が下げた: '+esc(AGY_REASON[mk.reason]||AGY_REASON.other)+'</span>';
   if(mk.verdict==="unsure") return '<span class="pill held">Agy: 分からない</span>';
   return '<span class="pill live">Agy は通した</span>';

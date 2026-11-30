@@ -68,7 +68,7 @@ function readConfig() {
 // Windows の資格情報（PasswordVault）。Windows PowerShell 5.1 を使う（pwsh 7 では WinRT の型を読めない）
 function ps(script, env = {}) {
   return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
-    { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
+    { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 }
 const VAULT = "[void][Windows.Security.Credentials.PasswordVault,Windows.Security.Credentials,ContentType=WindowsRuntime]; $v = New-Object Windows.Security.Credentials.PasswordVault;";
 function loadToken() {

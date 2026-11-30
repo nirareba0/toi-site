@@ -184,6 +184,11 @@ begin
     -- 読んだ印を消す: Agy がもう一度、新しい文を読む。取り出し中の古い判定が書き戻されても、印が無いので何も変わらない
     delete from review_marks where kind = 'answer' and target_id = v_old.id;
     insert into review_log (kind, target_id, actor, action) values ('answer', v_old.id, 'author', 'revise');
+    -- Agy に3回下げられたあとの書き直しは、Agy に渡さず運営へ（言い回しを変えて通るまで試し続ける道を塞ぐ）
+    if (select count(*) from review_log where kind = 'answer' and target_id = v_old.id and actor = 'agy' and action = 'hide') >= 3 then
+      insert into review_marks (kind, target_id, state, flags, decided_at) values ('answer', v_old.id, 'rule', array['retries'], now());
+      insert into review_log (kind, target_id, actor, action, flags) values ('answer', v_old.id, 'rule', 'hide', array['retries']);
+    end if;
     return jsonb_build_object('ok', true, 'id', v_old.id, 'revised', true);
   end if;
   if not toi_next_rate_ok(p_client_hash, 'reply') then return jsonb_build_object('ok', false, 'reason', 'rate'); end if;

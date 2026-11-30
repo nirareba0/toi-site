@@ -409,3 +409,39 @@ test('Agy（shadow）: 判定は残すが載せない。下げても書いた人
   assert.deepEqual(await replyTo(AD2, q, 'わたしも、楽しいと時間が早いと思う。書き直しです。'), { ok: false, reason: 'already' });
   assert.equal(await one('verdict from review_marks where target_id = $1', [b]), 'hide', '判定は残る（あとで運営の決めと比べる）');
 });
+
+test('Agy（live）: 3回下げられたあとの書き直しは Agy に渡さず運営へ（通るまで言い回しを変え続ける道を塞ぐ）', async () => live(async () => {
+  await resetRate();
+  const q = await approvedQuestion('なんで人は見た目を気にするの？');
+  const a = (await replyTo(AD, q, 'わたしは、見た目を気にするのは自然なことだと思う。その1。')).id;
+  const hideAll = judgeBy((it) => (it.body.startsWith('わたしは、見た目') ? { verdict: 'hide', reason: 'other' } : null));
+  for (let i = 2; i <= 3; i++) {
+    await patrol(hideAll);
+    assert.equal((await mine(AD)).replies.find((x) => x.id === a).status, 'held');
+    assert.equal((await replyTo(AD, q, `わたしは、見た目を気にするのは自然なことだと思う。その${i}。`)).revised, true);
+  }
+  await patrol(hideAll);   // 3回目に下げる
+  assert.equal((await replyTo(AD, q, 'わたしは、見た目を気にするのは自然なことだと思う。その4。')).revised, true);
+  let seen = false;
+  await patrol(async (it) => { if (it.body.startsWith('わたしは、見た目')) seen = true; return { verdict: 'pass', reason: 'none' }; });
+  assert.equal(seen, false, '4回目の文は判定役に渡らない');
+  assert.equal(await one('approved from answers where id = $1', [a]), false);
+  const mk = (await admin("select state, flags from review_marks where kind = 'answer' and target_id = $1", [a]))[0];
+  assert.deepEqual(mk, { state: 'rule', flags: ['retries'] });
+  assert.equal((await mine(AD)).replies.find((x) => x.id === a).status, 'pending', '書いた人には「確かめています」');
+}));
+
+test('Agy（live）: 中高生の問いも Agy が通せば載る。重い話で下げた問いは理由（agy:harm）が書いた子に出て、運営の数に入る', async () => live(async () => {
+  await resetRate();
+  await settle();
+  const kid = fresh();   // 連投の決まりに当たらない新しい端末
+  const ok = (await ask(kid, 'なんで月は落ちてこないの？', 'nande')).id;
+  const heavy = (await ask(kid, 'なんで家にいるとしんどいんだろう', 'moyamoya')).id;
+  const p0 = await pending();
+  await patrol(judgeBy((it) => (it.body.includes('しんどい') ? { verdict: 'hide', reason: 'harm' } : null)));
+  assert.equal(await one('approved from questions where id = $1', [ok]), true, '運営を待たずに載る');
+  assert.equal(await one('approved from questions where id = $1', [heavy]), false);
+  const m = (await mine(kid)).questions.find((x) => x.id === heavy);
+  assert.deepEqual([m.status, m.reason], ['held', 'agy:harm']);
+  assert.equal(await pending(), p0 + 1, '重い話で下げた問いは運営が読む');
+}));
