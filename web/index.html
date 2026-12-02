@@ -211,6 +211,25 @@ textarea.box{min-height:88px;line-height:1.7}
 .homecard b{font-family:var(--heading)}
 .homecard .row{gap:4px 12px}
 .steps-how{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:4px}
+/* ホーム画面に置く: iPhone／Android のタブと、手順ごとの絵（12-02） */
+.howtabs{display:flex;background:#eef2f8;border-radius:999px;padding:3px;gap:2px;margin:4px 0 2px}
+.howtabs button{flex:1;border:0;background:none;border-radius:999px;font-family:var(--heading);font-weight:700;font-size:.95rem;min-height:44px;color:var(--muted)}
+.howtabs button[aria-selected="true"]{background:var(--white);color:var(--blue);box-shadow:0 1px 3px rgba(32,48,71,.15)}
+.howsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px;counter-reset:how}
+.howsteps li{counter-increment:how;display:flex;flex-direction:column;gap:6px}
+.howtxt{margin:0;display:flex;gap:10px;align-items:flex-start;font-size:.98rem;line-height:1.5}
+.howtxt::before{content:counter(how);flex:none;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-family:var(--heading);font-weight:700;font-size:.85rem;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.howimg{display:block;width:100%;max-width:320px;height:auto;margin:0 auto;font-family:var(--text)}
+.howfast{display:flex;flex-direction:column;gap:6px;background:var(--white);border:1.5px solid var(--blue);border-radius:16px;padding:14px;margin-bottom:16px}
+.howinapp{border-color:#e0a63b}
+/* 問いができたら「投稿する／手直しする」の2つ（12-02） */
+.post2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.post2 .btn{min-height:56px;font-size:1.02rem;display:flex;align-items:center;justify-content:center;gap:8px}
+.post2 .btn img{width:26px;height:26px}
+.postpick h2{font-size:1.08rem}
+/* 応える側の今日の問い: ジャンルとランダム（12-02） */
+.genres .chip-btn{min-height:40px;padding:4px 12px;font-size:.84rem}
+.reshuffle{align-self:center;min-width:220px}
 @media (prefers-reduced-motion: reduce){.tick i{animation:none;transform:scaleX(1);opacity:.35}}
 .others{display:flex;flex-direction:column;gap:8px}
 .other{background:var(--pale);border-radius:12px;padding:10px 12px;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -453,7 +472,7 @@ function buildQuestions(){
   const conv=(a,mine)=>({id:a.id,text:a.body,from:a.role||"地域の大人",mine:!!mine,status:"live",opened:!!S.opened[a.id],thanked:a.thanked||null,thankable:a.thankable!==false,ack:!!S.acks[a.id]});
   const out=SV.list.map(x=>{ const m=myQ.get(x.id); const answers=(m&&m.answers)||x.answers||[];
     const origin=x.has_asker?"web":x.source==="paper"?"paper":"borrowed";
-    return {id:x.id,feel:feelOf(x.feel),rawFeel:x.feel||"",origin,text:x.body,from:"",credit:x.credit||"",mine:!!x.mine||!!m,status:"live",hasAsker:!!x.has_asker,replies:answers.map(a=>conv(a,myR.has(a.id)))}; });
+    return {id:x.id,feel:feelOf(x.feel),rawFeel:x.feel||"",theme:x.theme_label||"",origin,text:x.body,from:"",credit:x.credit||"",mine:!!x.mine||!!m,status:"live",hasAsker:!!x.has_asker,replies:answers.map(a=>conv(a,myR.has(a.id)))}; });
   SV.mine.questions.forEach(m=>{ if(out.some(q=>q.id===m.id)) return;
     out.push({id:m.id,feel:feelOf(m.feel),text:m.body,from:"",mine:true,status:m.status,holdWhy:whyOf("question",m.reason).text,holdFrom:whyOf("question",m.reason).from,holdCode:m.reason||"",hasAsker:true,replies:[]}); });
   SV.mine.replies.forEach(r=>{ if(r.status==="live") return; let q=out.find(x=>x.id===r.question_id);
@@ -471,7 +490,7 @@ const offlineMsg=()=>SV.error?'<p class="warn" role="status">いま、問いを�
 // 入口の指定（?e=teen&feel=nande&src=… 。#teen・#teen-nande・#adult-b・#staff でも入れる）
 // 前の画面の行き先も受ける: #question/<id>（LINE・検索のページ）→ その問い／#adults → 大人／#notes（中高生のノート・答えが載った知らせ）→ 前の画面
 let PICK="";
-const ROLE={teen:"問いを出す",adult:"答える"};
+const ROLE={teen:"問いを出す",adult:"応える"};   // 12-02 本人「答えるは応えるに変更しておいて」
 // 気持ちごとの入口の言葉。重い気持ち（heavy）は、入口でも話せるところを出す
 const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしいこと、あった？",heavy:1},moyamoya:{h:"もやもや、してる？"},fuan:{h:"ふあん、ある？",heavy:1},tsukare:{h:"つかれてる？",heavy:1},nande:{h:"「なんで？」が、ある？"}};
 (function(){
@@ -553,7 +572,7 @@ function render(){
   else h+=staffView();
   if(!inFlow) h+='<footer><p class="notice">問いと返事は、決まりと AI が確かめてから載ります。気になるものは運営が読みます。ノート・メモ・書きかけは、この端末の中だけに残ります。</p>'+
      '<p>つらいとき: あなたのいばしょ（チャット・24時間）／24時間子供SOSダイヤル 0120-0-78310</p>'+
-     (S.entry==="teen"?'<p><button type="button" class="btn-link" data-role="adult">答える側へ（届いた問いに返事を書く画面）</button></p>':S.entry==="adult"?'<p><button type="button" class="btn-link" data-role="teen">問いを出す側へ（気持ちを「なんで？」にする画面）</button></p>':'')+
+     (S.entry==="teen"?'<p><button type="button" class="btn-link" data-role="adult">応える側へ（届いた問いに返事を書く画面）</button></p>':S.entry==="adult"?'<p><button type="button" class="btn-link" data-role="teen">問いを出す側へ（気持ちを「なんで？」にする画面）</button></p>':'')+
      '<p class="help"><a href="#staff" style="color:inherit">運営の方へ</a></p></footer>';
   h=offlineMsg()+h;
   $("#app").innerHTML=h; renderNav(); lastRender=Date.now(); armTick(); syncNav();
@@ -564,7 +583,7 @@ function doorsView(){
   return guide('どちらから？ <b>あとから上の札で、いつでも行き来できる</b>よ。')+
   '<div class="doors">'+
    '<button type="button" class="door" data-role="teen"><div class="feelrow" aria-hidden="true">'+["iraira","kanashii","moyamoya"].map(k=>'<img src="'+FEELS[k].img+'" alt="">').join("")+'</div><span class="who">問いを出す</span><h2>気持ちを「なんで？」にしてみる</h2><p>むかつく・へこんだ・なんかモヤモヤ。3分で「なんで？」にして、自分で答えてみる。届けたくなったら、問いの1文だけ。名前はいらない。</p></button>'+
-   '<button type="button" class="door" data-role="adult"><img src="'+F("books")+'" alt=""><span class="who">答える</span><h2>届いた「なんで？」に、返事を書く</h2><p>問いを読む。自分のメモを書く。届けたい数行だけを返事にする。</p></button>'+
+   '<button type="button" class="door" data-role="adult"><img src="'+F("books")+'" alt=""><span class="who">応える</span><h2>届いた「なんで？」に、返事を書く</h2><p>問いを読む。自分のメモを書く。届けたい数行だけを返事にする。</p></button>'+
   '</div>';
 }
 function renderNav(){
@@ -615,7 +634,7 @@ function teenHome(){
   if(!unopened) h+=rvH;
   else if(envs.length){ h+=envSec(); }
   h+='<button type="button" class="cta" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><div><b>気持ちから始める（3分）</b><span>気持ちを選ぶ → 「なんで？」にする → 自分で答える</span></div></button>';
-  h+='<button type="button" class="choice" data-act="readall"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を読む</b><span>ほかの人の問いと、答える人の考え</span></div></button>';
+  h+='<button type="button" class="choice" data-act="readall"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を読む</b><span>ほかの人の問いと、応える人の考え</span></div></button>';
   if(envs.length&&!unopened) h+=envSec();
   if(unopened) h+=rvH;
   function envSec(){
@@ -721,11 +740,14 @@ function teenFlow(){
       h+='<div class="card"><div class="result" role="img" aria-label="'+fe.name+' '+t.before+'から'+t.after+'へ"><span class="side"><img src="'+fe.img+'" alt=""><span class="num">'+t.before+'</span></span><span class="arrow"><img src="'+F("arrow")+'" alt=""></span><span class="side"><img src="'+(d>0?F("calm"):fe.img)+'" alt=""><span class="num">'+t.after+'</span></span></div><h2 class="big" id="stepTitle" tabindex="-1">'+msg+'</h2><p class="help" style="text-align:center"><button type="button" class="btn-link" data-act="reafter">押しまちがえた？ 選び直す</button></p></div>';
     }
     if(flag) h+=crisisCard(); else if(t.feel!=="nande"&&(t.after>t.before||t.after===5)) h+=softLine();
-    h+='<section class="sec"><h2>このあと、どうする？</h2>'+
-      '<button type="button" class="choice" data-fin="keep"><img src="'+F("memo")+'" alt=""><div><b>ノートにしまう</b><span>問いと、自分の答えが残る</span></div></button>'+
-      '<button type="button" class="choice" data-fin="send"><img src="'+F("send")+'" alt=""><div><b>問いだけ、答える人に届ける</b><span>届く前に、届く文を確かめる画面がある</span></div></button>'+
-      '<button type="button" class="choice" data-fin="read"><img src="'+F("books")+'" alt=""><div><b>ノートにしまって、ほかの人の問いを読む</b><span>答える人の考えも読める。読んだら「自分はどう思う？」も書ける</span></div></button>'+
-      '<div id="endNoKeep" style="text-align:center"><button type="button" class="btn-link" data-act="nokeep">しまわずにおわる</button></div></section>';
+    // 12-02 本人「問いができた段階で投稿するか、手直しするの二択にしておいて。ここで止まるユーザーが多そう」
+    // 投稿しない道（ノートにしまうだけ）は小さい字で残す（届けるかは自分で決める、の約束のため）
+    h+='<section class="sec postpick"><h2>この問い、投稿する？</h2>'+
+      '<div class="post2"><button type="button" class="btn btn-primary" data-act="postnow" id="postNow"><img src="'+F("send")+'" alt="">投稿する</button>'+
+      '<button type="button" class="btn btn-secondary" data-act="fixq">手直しする</button></div>'+
+      '<p class="warn" id="postWarn" hidden></p>'+
+      '<p class="help">応える人に届くのは問いの1文だけ（予想・メモは届かない）。名前・学校・だれかの名前は入れないでね。決まりと AI が確かめてから載る。返事は、この端末の「ノート」に届く。</p>'+
+      '<p class="help" style="text-align:center;margin:0"><button type="button" class="btn-link" data-fin="keep">投稿しないで、ノートにしまう</button></p></section>';
   }
   // 流れのどの段でも、相談先への道を1つ残す（大きいカードが出ているときは足さない）
   if(h.indexOf('class="crisis"')<0) h+=softLine().replace('<details','<details id="flowSoft"');
@@ -733,10 +755,28 @@ function teenFlow(){
 }
 function sendView(){
   const t=S.tf;
-  return '<h2 class="stephead" id="stepTitle" tabindex="-1">答える人に届くのは、この1文だけ</h2>'+
-    '<div class="prompt"><label for="sendQ" class="help" style="font-family:var(--text);font-weight:400">名前・学校・だれかの名前が入っていたら、消してね。ここで直せる。</label><textarea class="box" id="sendQ" maxlength="120">'+esc(t.q)+'</textarea><p class="warn" id="sendWarn" hidden></p></div>'+
-    '<p class="help">決まりと AI が確かめてから、なんでポストに載る（気になるものは運営が読む）。返事は、すぐには来ない。メモと答えは届かない。返事は、この端末の「ノート」に届く。</p>'+
-    '<div class="row"><button type="button" class="btn btn-primary" data-act="dosend" id="doSend">届ける</button><button type="button" class="btn btn-secondary" data-fin2="keep">やめてノートにしまう</button></div>';
+  return '<h2 class="stephead" id="stepTitle" tabindex="-1">手直しする</h2>'+
+    '<div class="prompt"><label for="sendQ" class="help" style="font-family:var(--text);font-weight:400">応える人に届くのは、この1文だけ。名前・学校・だれかの名前が入っていたら、消してね。</label><textarea class="box" id="sendQ" maxlength="120">'+esc(t.q)+'</textarea><p class="warn" id="sendWarn"'+(t.warn?'':' hidden')+'>'+esc(t.warn||"")+'</p></div>'+
+    '<div class="post2"><button type="button" class="btn btn-primary" data-act="dosend" id="doSend"><img src="'+F("send")+'" alt="">投稿する</button><button type="button" class="btn btn-secondary" data-act="unfix">もどる</button></div>'+
+    '<p class="help">決まりと AI が確かめてから、なんでポストに載る（気になるものは運営が読む）。返事は、すぐには来ない。返事は、この端末の「ノート」に届く。</p>'+
+    '<p class="help" style="text-align:center;margin:0"><button type="button" class="btn-link" data-fin2="keep">投稿しないで、ノートにしまう</button></p>';
+}
+// 直さないと出せないもの（短い・連絡先）は手直しの画面へ理由つきで送る。つながらない・数の上限は、その場に出す
+const POST_WHY={contact:"連絡先やリンクのように読める所がある。消してから投稿してね。",length:"4字から80字で書いてね。",rate:"きょう投稿できる数を超えた。ノートにしまって、あした投稿してね。",net:"つながらなかった。少しあとで、もう一度。"};
+function doPost(inFix){
+  const s=S.tf, v=s.q.trim();
+  const toFix=(why)=>{ s.sending=true; s.warn=why; save(); render(); window.scrollTo(0,0); const el=$("#sendQ"); if(el) el.focus(); };
+  if(v.length<4) return toFix(POST_WHY.length);
+  if(hasContact(v)) return toFix(POST_WHY.contact);
+  const btn=$(inFix?"#doSend":"#postNow"); if(btn) btn.disabled=true;
+  (async()=>{ let res=null; try{ res=await rpc("next_ask",{p_client_hash:HASH,p_body:v,p_feel:s.feel,p_consent:false}); }catch(e){ res={ok:false,reason:"net"}; }
+    if(res&&res.ok){ s.warn=""; await refresh(); finishTeen("sent"); return; }
+    // 相談先の言葉は DB が断る（どこにも残らない）。止める画面へ
+    if(res&&res.reason==="sos"){ s.sending=false; s.stop=true; save(); render(); window.scrollTo(0,0); return; }
+    if(btn) btn.disabled=false;
+    const why=POST_WHY[res&&res.reason]||"投稿できなかった。";
+    if(res&&(res.reason==="contact"||res.reason==="length")&&!inFix) return toFix(why);
+    const w=$(inFix?"#sendWarn":"#postWarn"); if(w){ w.hidden=false; w.textContent=why; } })();
 }
 function finishTeen(kind){
   const t=S.tf;
@@ -809,17 +849,95 @@ const HOME_TXT={
   save:['とっておきました。「ノート」に残ります。','あとで考えに来るなら、ホーム画面に置いておくと、すぐ開けます。']
 };
 function homeCard(reason){ const t=HOME_TXT[reason]; return '<div class="homecard" role="status"><b>'+t[0]+esc(aRun.homeExtra)+'</b><span class="help" style="margin:0">'+t[1]+'</span><div class="row"><button type="button" class="btn btn-secondary" data-act="homeHow">ホーム画面に追加のしかた</button><button type="button" class="btn-link" data-act="homeLater">いまはいい</button></div></div>'; }
+// ---- ホーム画面に置く（12-02 本人「画像もなくわかりにくい。iPhone、android もタブみたいな感じで選べるように。丁寧に構築したい」）----
+// 手順は Apple の iPhone ユーザガイド（iOS 26・27「Safari でウェブサイトをアプリにする」）: ページメニュー（…）→ 共有 → 下へ送って「ホーム画面に追加」→「ウェブアプリとして開く」→「追加」。
+// タブの配置が「下」「上」の人は、共有ボタンがそのまま見えている。Android の Chrome は ︙ →「ホーム画面に追加」→「インストール」。
+// 絵はこのページのために描いた手順図（端末の画面写真は使わない）。押す所に青い輪。ボタンの名前は字で入れる
+const HOW_UA=navigator.userAgent;
+const HOW_IOS=/iPhone|iPad|iPod/.test(HOW_UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+// アプリの中の画面（LINE・Instagram など）では、ホーム画面に置けない。先にブラウザで開き直してもらう
+const HOW_INAPP=/\bLine\//i.test(HOW_UA)?"LINE":/Instagram/i.test(HOW_UA)?"Instagram":/FBAN|FBAV|FB_IAB/.test(HOW_UA)?"Facebook":/TikTok|musical_ly|BytedanceWebview/i.test(HOW_UA)?"TikTok":/\bTwitter/i.test(HOW_UA)?"X":"";
+const HC={ink:"#203047",blue:"#244fc7",soft:"#e8f0ff",bar:"#d4e3f5",paper:"#f6f8fc"};
+const hTap=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="19" fill="none" stroke="'+HC.blue+'" stroke-width="3"/><circle cx="'+x+'" cy="'+y+'" r="6" fill="'+HC.blue+'" opacity=".35"/>';
+const hTxt=(x,y,s,o)=>'<text x="'+x+'" y="'+y+'" font-size="'+((o&&o.size)||12.5)+'" font-weight="'+((o&&o.bold)?700:500)+'" fill="'+((o&&o.fill)||HC.ink)+'"'+((o&&o.anchor)?' text-anchor="'+o.anchor+'"':'')+'>'+s+'</text>';
+const hBtn=(cx,cy,w)=>'<rect x="'+(cx-w/2)+'" y="'+(cy-14)+'" width="'+w+'" height="26" rx="13" fill="none" stroke="'+HC.blue+'" stroke-width="3"/>';   // 字のボタンは輪でなく枠で囲む（字を隠さない）
+const hBar=(x,y,w)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="7" rx="3.5" fill="'+HC.bar+'"/>';
+const hScreen=(h)=>'<rect x="6" y="4" width="248" height="'+(h-8)+'" rx="14" fill="#fff" stroke="'+HC.ink+'" stroke-width="2.4"/>';
+const hShare=(x,y)=>'<g fill="none" stroke="'+HC.ink+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M'+(x-6)+' '+(y-2)+'h-2v12h16v-12h-2"/><path d="M'+x+' '+(y+4)+'v-13M'+(x-4)+' '+(y-5)+'l4-4 4 4"/></g>';
+const hPlus=(x,y)=>'<g fill="none" stroke="'+HC.ink+'" stroke-width="2" stroke-linecap="round"><rect x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" rx="4"/><path d="M'+x+' '+(y-4)+'v8M'+(x-4)+' '+y+'h8"/></g>';
+const hSvg=(h,inner,label)=>'<svg class="howimg" viewBox="0 0 260 '+h+'" role="img" aria-label="'+label+'">'+hScreen(h)+inner+'</svg>';
+const HOW_IMG={
+  // iPhone 1: 画面の下。アドレスの横の「…」
+  ios1:()=>hSvg(112,hBar(24,22,150)+hBar(24,38,190)+hBar(24,54,120)+
+    '<rect x="6" y="70" width="248" height="38" fill="'+HC.paper+'"/><path d="M28 81l-7 8 7 8" fill="none" stroke="'+HC.ink+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<rect x="44" y="77" width="160" height="24" rx="12" fill="#fff" stroke="'+HC.bar+'" stroke-width="1.5"/>'+hTxt(124,93.5,'nirareba0.github.io',{size:11,anchor:"middle",fill:"#5b6b82"})+
+    '<circle cx="226" cy="89" r="12" fill="#fff" stroke="'+HC.ink+'" stroke-width="2"/><g fill="'+HC.ink+'"><circle cx="220" cy="89" r="1.8"/><circle cx="226" cy="89" r="1.8"/><circle cx="232" cy="89" r="1.8"/></g>'+hTap(226,89),"画面の下、アドレスの右の「…」を押す"),
+  // iPhone 2: 出てきたメニューの「共有」
+  ios2:()=>hSvg(132,hBar(24,20,120)+hBar(24,36,90)+
+    '<rect x="96" y="14" width="150" height="104" rx="12" fill="#fff" stroke="'+HC.ink+'" stroke-width="2"/>'+hBar(112,30,90)+hBar(112,54,70)+
+    '<rect x="102" y="72" width="138" height="34" rx="8" fill="'+HC.soft+'"/>'+hShare(120,89)+hTxt(138,94,'共有',{bold:true})+hTap(214,89),"出てきたメニューの「共有」を押す"),
+  // iPhone 3: 共有の一覧を下へ送って「ホーム画面に追加」
+  ios3:()=>hSvg(150,'<g fill="'+HC.bar+'"><circle cx="40" cy="30" r="13"/><circle cx="80" cy="30" r="13"/><circle cx="120" cy="30" r="13"/><circle cx="160" cy="30" r="13"/></g>'+
+    hBar(24,56,150)+hBar(24,76,120)+
+    '<rect x="16" y="94" width="228" height="34" rx="8" fill="'+HC.soft+'"/>'+hTxt(30,116,'ホーム画面に追加',{bold:true})+hPlus(222,111)+hTap(222,111)+
+    '<path d="M244 46v30m-5-6l5 6 5-6" fill="none" stroke="'+HC.blue+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',"一覧を下へ送って「ホーム画面に追加」を押す"),
+  // iPhone 4: 「ウェブアプリとして開く」がオンのまま「追加」
+  ios4:()=>hSvg(150,hTxt(22,30,'キャンセル',{fill:HC.blue})+hTxt(226,30,'追加',{bold:true,fill:HC.blue,anchor:"middle"})+hBtn(226,26,46)+
+    '<image href="assets/apple-touch-icon.png" x="22" y="48" width="38" height="38"/>'+hTxt(72,72,'なんでポスト',{bold:true})+
+    '<line x1="22" y1="100" x2="238" y2="100" stroke="'+HC.bar+'" stroke-width="1.5"/>'+hTxt(22,126,'ウェブアプリとして開く')+
+    '<rect x="196" y="110" width="42" height="24" rx="12" fill="#34c759"/><circle cx="226" cy="122" r="10" fill="#fff"/>',"「ウェブアプリとして開く」がオンのまま、右上の「追加」を押す"),
+  // Android 1: 右上の ︙
+  and1:()=>hSvg(100,'<rect x="6" y="4" width="248" height="40" rx="14" fill="'+HC.paper+'"/><rect x="18" y="12" width="182" height="24" rx="12" fill="#fff" stroke="'+HC.bar+'" stroke-width="1.5"/>'+hTxt(109,28.5,'nirareba0.github.io',{size:11,anchor:"middle",fill:"#5b6b82"})+
+    '<g fill="'+HC.ink+'"><circle cx="228" cy="17" r="2"/><circle cx="228" cy="24" r="2"/><circle cx="228" cy="31" r="2"/></g>'+hTap(228,24)+hBar(24,60,170)+hBar(24,76,130),"右上の「︙」を押す"),
+  // Android 2: メニューの「ホーム画面に追加」
+  and2:()=>hSvg(140,'<rect x="84" y="12" width="162" height="116" rx="10" fill="#fff" stroke="'+HC.ink+'" stroke-width="2"/>'+hBar(100,28,96)+hBar(100,48,120)+
+    '<rect x="90" y="64" width="150" height="34" rx="8" fill="'+HC.soft+'"/>'+hTxt(102,86,'ホーム画面に追加',{bold:true})+hTap(222,81)+hBar(100,110,80),"メニューの「ホーム画面に追加」を押す"),
+  // Android 3: 「インストール」
+  and3:()=>hSvg(130,'<rect x="26" y="16" width="208" height="98" rx="14" fill="#fff" stroke="'+HC.ink+'" stroke-width="2"/>'+hTxt(42,42,'アプリをインストール',{bold:true})+
+    '<image href="assets/icon-192.png" x="42" y="52" width="26" height="26"/>'+hTxt(76,70,'なんでポスト',{size:12})+
+    hTxt(98,100,'キャンセル',{fill:HC.blue,size:12,anchor:"middle"})+hTxt(186,100,'インストール',{bold:true,fill:HC.blue,size:12,anchor:"middle"})+hBtn(186,96,94),"「インストール」を押す"),
+  // 両方 最後: ホーム画面のアイコンから開く
+  open:()=>hSvg(122,'<g fill="'+HC.bar+'"><rect x="30" y="18" width="38" height="38" rx="10"/><rect x="82" y="18" width="38" height="38" rx="10"/><rect x="186" y="18" width="38" height="38" rx="10"/><rect x="30" y="72" width="38" height="38" rx="10"/><rect x="82" y="72" width="38" height="38" rx="10"/></g>'+
+    '<image href="assets/apple-touch-icon.png" x="134" y="18" width="38" height="38"/>'+hTxt(153,72,'なんでポスト',{size:10.5,anchor:"middle",bold:true})+hTap(153,37),"ホーム画面にできた「なんでポスト」から開く"),
+};
+function howSteps(list){ return '<ol class="howsteps">'+list.map(([txt,img,note])=>'<li><p class="howtxt"><span>'+txt+'</span></p>'+(img?HOW_IMG[img]():'')+(note?'<p class="help" style="margin:0">'+note+'</p>':'')+'</li>').join("")+'</ol>'; }
+function howInApp(){
+  if(!HOW_INAPP) return '';
+  const line=HOW_INAPP==="LINE";
+  return '<div class="homecard howinapp" role="note"><b>いま '+HOW_INAPP+' の中で開いています</b><span class="help" style="margin:0">'+HOW_INAPP+' の中では、ホーム画面に置けません。'+(HOW_IOS?'Safari':'Chrome')+' で開き直してから、下の手順へ。</span>'+
+    (line?'<div class="row"><a class="btn btn-primary" id="howExt" href="#">'+(HOW_IOS?'Safari':'ブラウザ')+'で開き直す</a></div>'
+      :'<span class="help" style="margin:0">右上（または右下）の「…」か「︙」から、「ブラウザで開く」「'+(HOW_IOS?'Safari':'Chrome')+'で開く」を押す。</span><div class="row"><button type="button" class="btn btn-secondary" id="howCopy">リンクをコピー</button></div>')+'</div>';
+}
 function homeHow(){
   const teen=S.entry==="teen";
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-  const iosH='<h3 style="font-size:1rem">iPhone（Safari）</h3><ol class="steps-how"><li>画面の下の共有ボタン（四角から上に矢印が出ている形）を押す</li><li>「ホーム画面に追加」を押す</li><li>ホーム画面にできた「なんでポスト」から開く</li></ol>';
-  const andH='<h3 style="font-size:1rem">Android（Chrome）</h3><ol class="steps-how"><li>右上の「︙」を押す</li><li>「ホーム画面に追加」か「アプリをインストール」を押す</li><li>ホーム画面にできた「なんでポスト」から開く</li></ol>';
-  openSheet((teen?'<p>返事が来たか見に来るための置き場所。アプリを入れなくていい。名前もメールもいらない。</p>':'<p>アプリを入れなくても、ホーム画面からすぐ開けるようになります。名前やメールはいりません。</p>')+(ios?iosH+andH:andH+iosH)+
-    (deferredPrompt?'<button type="button" class="btn btn-primary" id="doInstall">この端末に追加する</button>':'')+
-    '<p class="help">置いたアイコンから開いて「知らせを受け取る」を許可すると、'+(teen?'返事が載ったとき':'返事が載ったときと、お礼が届いたとき')+'に知らせが届く（iPhone は iOS 16.4 から）。知らせに中身は出ない。夜9時〜朝7時の知らせは朝に届く。</p>'+
-    '<p class="help">iPhone では、Safari とホーム画面のアイコンは保存が別。番号で結ぶ手順は「知らせを受け取る」の画面にある。ノート・メモ・書きかけは、番号では運ばれない。</p>'+
+  const iosP=howSteps([
+    ['画面の下の「<b>…</b>」を押す','ios1','「…」が無く、下か上に共有ボタン（四角から矢印が出た形）が見えているときは、それを押して 3 へ。'],
+    ['「<b>共有</b>」を押す','ios2'],
+    ['下へ送って「<b>ホーム画面に追加</b>」を押す','ios3','見つからないときは、いちばん下の「アクションを編集」から足せる。'],
+    ['「<b>ウェブアプリとして開く</b>」がオンのまま、「<b>追加</b>」を押す','ios4'],
+    ['ホーム画面にできた「<b>なんでポスト</b>」から開く','open']]);
+  const andP=(deferredPrompt?'<div class="howfast"><button type="button" class="btn btn-primary" id="doInstall">ホーム画面に置く</button><p class="help" style="margin:0">押すと確かめの画面が出る。「インストール」を押せばおわり。下の手順はいらない。</p></div>':'')+
+    howSteps([
+    ['右上の「<b>︙</b>」を押す','and1'],
+    ['「<b>ホーム画面に追加</b>」を押す','and2','「アプリをインストール」と出る機種もある。'],
+    ['「<b>インストール</b>」を押す','and3','「追加」と出る機種もある。'],
+    ['ホーム画面にできた「<b>なんでポスト</b>」から開く','open']]);
+  const first=HOW_IOS?"ios":"and";
+  const tab=(k,name)=>'<button type="button" role="tab" id="howTab-'+k+'" aria-controls="howP-'+k+'" aria-selected="'+(k===first)+'" data-howtab="'+k+'">'+name+'</button>';
+  openSheet('<p>'+(teen?'返事が来たか見に来るための置き場所。':'お礼や新しい問いを見に来るための置き場所。')+'アプリストアはいらない。名前もメールもいらない。</p>'+
+    howInApp()+
+    '<div class="howtabs" role="tablist" aria-label="スマホの種類">'+tab("ios","iPhone")+tab("and","Android")+'</div>'+
+    '<div class="howpanel" role="tabpanel" id="howP-ios" aria-labelledby="howTab-ios"'+(first==="ios"?'':' hidden')+'>'+iosP+'</div>'+
+    '<div class="howpanel" role="tabpanel" id="howP-and" aria-labelledby="howTab-and"'+(first==="and"?'':' hidden')+'>'+andP+'</div>'+
+    '<details class="why"><summary>知らせについて</summary><p class="help">置いたアイコンから開いて「知らせを受け取る」を許可すると、'+(teen?'返事が載ったとき':'返事が載ったときと、お礼が届いたとき')+'に知らせが届く（iPhone は iOS 16.4 から）。知らせに中身は出ない。夜9時〜朝7時の知らせは朝に届く。</p>'+
+    '<p class="help">iPhone では、Safari とホーム画面のアイコンは保存が別。番号で結ぶ手順は「知らせを受け取る」の画面にある。ノート・メモ・書きかけは、番号では運ばれない。</p></details>'+
     '<div class="row"><a class="btn btn-secondary" href="classic.html#notify">知らせを受け取る・番号</a><button type="button" class="btn-link" id="closeSheet">とじる</button></div>',"ホーム画面に置く");
-  const di=$("#doInstall"); if(di) di.onclick=()=>{ deferredPrompt.prompt(); deferredPrompt=null; closeSheet(); render(); };
+  document.querySelectorAll("[data-howtab]").forEach(b=>b.onclick=()=>{ const k=b.dataset.howtab;
+    document.querySelectorAll("[data-howtab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));
+    document.querySelectorAll(".howpanel").forEach(p=>{ p.hidden=p.id!=="howP-"+k; }); });
+  const ext=$("#howExt"); if(ext){ const u=new URL(location.href); u.searchParams.set("openExternalBrowser","1"); ext.href=u.toString(); }   // LINE の決まり: この引数で外のブラウザが開く
+  const cp=$("#howCopy"); if(cp) cp.onclick=()=>copyText(location.href,"リンクをコピーしました。ブラウザに貼って開いてね");
+  const di=$("#doInstall"); if(di) di.onclick=async()=>{ const p=deferredPrompt; deferredPrompt=null; p.prompt(); try{ await p.userChoice; }catch(e){} closeSheet(); render(); };
   $("#closeSheet").onclick=()=>{ closeSheet(); render(); };
 }
 // 大人の書きかけ・自分の返事の知らせ
@@ -847,6 +965,20 @@ function sinceCard(cards){
 function listOrder(cards){ const rank=c=>(hasDraftQ(c.id)||memoOf(c.id)?0:S.adultSaved.includes(c.id)?1:2); const live=c=>c.replies.filter(r=>r.status==="live").length;
   // 借りた問い（問いを書いた子がいない）は、子が書いた問いのあと（返事の少ない順で、借りた問いばかりにならないように）
   return cards.map((c,i)=>({c,i})).sort((a,b)=>rank(a.c)-rank(b.c)||(a.c.hasAsker?0:1)-(b.c.hasAsker?0:1)||live(a.c)-live(b.c)||a.i-b.i).map(x=>x.c); }
+// 今日の問い: 開くたびにランダムで3つ（12-02 本人「今日の問いがランダムで出るように」「105個あるの萎えるから、もう一回ランダムで表示するボタンとどのジャンルから」）。
+// 書きかけ・メモのある問いだけは先に出す（続きを見失わないように）。「べつの問いを出す」は、いま見せた問いを後ろに回して引き直す
+const GENRE_ORDER=["生き方","人との関係","学校・勉強","恋・好き","日常のモヤモヤ","居場所のこと","Miacis のこと"];
+function genresOf(cards){ const have=new Set(cards.map(c=>c.theme).filter(Boolean)); return [...GENRE_ORDER.filter(g=>have.has(g)),...[...have].filter(g=>!GENRE_ORDER.includes(g))]; }
+function genrePool(cards){ const g=aRun.genre||""; return g?cards.filter(c=>c.theme===g):cards; }
+function shuffleSeed(arr,seed){ let a=seed>>>0||1; const rnd=()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
+  const out=arr.slice(); for(let i=out.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [out[i],out[j]]=[out[j],out[i]]; } return out; }
+function pickShown(cards){
+  if(aRun.seed==null) aRun.seed=Math.floor(Math.random()*2**31);
+  const pool=genrePool(cards), recent=aRun.recent||[];
+  const pinned=pool.filter(c=>hasDraftQ(c.id)||memoOf(c.id));
+  const rest=shuffleSeed(pool.filter(c=>!pinned.includes(c)),aRun.seed).sort((a,b)=>(recent.includes(a.id)?1:0)-(recent.includes(b.id)?1:0));
+  return [...pinned,...rest].slice(0,3);
+}
 function pickMarks(c){ const m=[]; if(memoOf(c.id)) m.push('<span class="pill new">メモあり</span>'); else if(hasDraftQ(c.id)) m.push('<span class="pill new">書きかけ</span>'); if(S.adultSaved.includes(c.id)) m.push('<span class="pill tag">とっておいた</span>');
   const n=c.replies.filter(r=>r.status==="live").length; m.push('<span class="pill tag">'+(n?'返事 '+n+'人':'まだだれも')+'</span>'); if(!c.hasAsker) m.push('<span class="pill tag">'+(c.origin==="paper"?'館の紙の問い':'借りた問い')+'</span>'); return '<span class="marks">'+m.join("")+'</span>'; }
 function adultView(){
@@ -862,10 +994,12 @@ function adultView(){
   const rules='<p class="help">1つの問いに返事は1回だけ。名前は出ません。問いを出した人と個別にやり取りすることはありません。返事を書かずに、メモだけ残してもいい。</p>';
   // 形A（既定）: 並べる。見くらべてから1つ選ぶ。1つ選んでいる間（why=pick）だけ、その問いの札を出す
   if(S.adultMode==="list"&&aRun.why!=="pick"){
-    const all=aRun.listAll, ordered=listOrder(cards), shown=all?ordered:ordered.slice(0,3);
+    const shown=pickShown(cards), gs=genresOf(cards);
     h+=sinceCard(cards);
-    h+='<section class="sec"><span class="eyebrow">今日の問い</span><div class="qlist">'+shown.map(c=>'<button type="button" class="qpick" data-qpick="'+c.id+'">'+(c.rawFeel?dotOf(c.feel):'<span class="fdot" style="--fc:#e4e9f2" aria-hidden="true"></span>')+'<span class="qp-body"><span>'+esc(c.text)+'</span>'+pickMarks(c)+'</span></button>').join("")+'</div>'+
-       (!all&&n>3?'<button type="button" class="btn-link" data-act="listAll">ほかの問いも見る（あと'+(n-3)+'つ）</button>':'')+'<p class="help">気になる問いを1つ押すと、考えるところへ進みます。</p></section>';
+    h+='<section class="sec"><span class="eyebrow">今日の問い</span>'+
+      (gs.length>1?'<div class="chips genres" role="group" aria-label="どのジャンルから応える？">'+['',...gs].map(g=>'<button type="button" class="chip-btn" data-genre="'+esc(g)+'" aria-pressed="'+((aRun.genre||"")===g)+'">'+(g?esc(g):'ぜんぶ')+'</button>').join("")+'</div>':'')+
+      '<div class="qlist">'+shown.map(c=>'<button type="button" class="qpick" data-qpick="'+c.id+'">'+(c.rawFeel?dotOf(c.feel):'<span class="fdot" style="--fc:#e4e9f2" aria-hidden="true"></span>')+'<span class="qp-body"><span>'+esc(c.text)+'</span>'+pickMarks(c)+'</span></button>').join("")+'</div>'+
+       (genrePool(cards).length>shown.length?'<button type="button" class="btn btn-secondary reshuffle" data-act="reshuffle">↻ べつの問いを出す</button>':'')+'<p class="help">気になる問いを1つ押すと、考えるところへ進みます。</p></section>';
     return h+rules+modeLine;
   }
   const plain=aRun.why==="rm"||aRun.why==="manual", pick=aRun.why==="pick";
@@ -1086,6 +1220,7 @@ document.addEventListener("click",e=>{
     if(r==="adult") S.adultTab=S.adultTab||"today";
     else { const draft=S.tf.feel||S.tf.step>1; if(draft) S.teenTab="feel"; else { S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); } }
     save(); render(); window.scrollTo(0,0); return; }
+  if(t.dataset.genre!=null){ aRun.genre=t.dataset.genre; aRun.seed=Math.floor(Math.random()*2**31); render(); return; }
   if(t.dataset.qpick){ const c=adultCards(), i=c.findIndex(x=>x.id===t.dataset.qpick); if(i>=0) S.adultIdx=i; S.metrics.flow.picks++; aRun.stopped=true; aRun.why="pick"; openOthers=false; save(); render(); window.scrollTo(0,0); const b=document.querySelector("[data-think]"); if(b) b.focus({preventScroll:true}); return; }
   if(t.dataset.again){ againSheet(t.dataset.again); return; }
   if(t.dataset.norv){ const n=S.teenNotes.find(x=>x.id===t.dataset.norv); if(n) n.noRevisit=true; save(); render(); return; }
@@ -1148,18 +1283,14 @@ document.addEventListener("click",e=>{
   if(act==="endMore"){ aRun.end=null; aRun.prev=null; aRun.seen=0; aRun.paused=false; S.adultTab="today"; save(); if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why=RM?"rm":"manual"; } render(); window.scrollTo(0,0); }
   if(act==="endDone"){ aRun.end=null; if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why="stop"; } S.adultTab="note"; save(); render(); window.scrollTo(0,0); }
   if(act==="copyMemo"){ const e2=aRun.end; if(e2&&e2.text) copyText(e2.text,"メモをコピーしました"); }
-  if(act==="listAll"){ aRun.listAll=true; render(); }
+  if(act==="reshuffle"){ const shown=pickShown(adultCards()).map(c=>c.id); aRun.recent=[...new Set([...(aRun.recent||[]),...shown])].slice(-30); aRun.seed=Math.floor(Math.random()*2**31); render(); }
   // 次の問い →: 流れを始めない（流れている最中に押したら、そこで止めて次の問いへ）
   if(act==="anext"){ S.adultIdx++; openOthers=false; aRun.homeNow=""; aRun.prev=null; aRun.paused=false; if(aRun.why!=="rm"){ aRun.stopped=true; aRun.why="manual"; } if(S.adultMode==="flow") flowDone(); save(); render(); }
   if(act==="editq"){ s.sending=false; s.step=4; s.free=true; save(); render(); }
-  if(act==="dosend"){ grabTeen(); const v=s.q.trim(); if(v.length<4){ toast("4字以上で書いてね"); return; } if(hasContact(v)){ const w=$("#sendWarn"); w.hidden=false; w.textContent="連絡先やリンクは書けません。消してから届けてね。"; return; }
-    const btn=$("#doSend"); if(btn) btn.disabled=true;
-    (async()=>{ let res=null; try{ res=await rpc("next_ask",{p_client_hash:HASH,p_body:v,p_feel:s.feel,p_consent:false}); }catch(e){ res={ok:false,reason:"net"}; }
-      if(res&&res.ok){ await refresh(); finishTeen("sent"); return; }
-      // 相談先の言葉は DB が断る（どこにも残らない）。止める画面へ
-      if(res&&res.reason==="sos"){ s.sending=false; s.stop=true; save(); render(); window.scrollTo(0,0); return; }
-      if(btn) btn.disabled=false; const w=$("#sendWarn"); if(w){ w.hidden=false; w.textContent={contact:"連絡先やリンクのように読める所がある。消してから届けてね。",length:"4字から80字で書いてね。",rate:"きょう届けられる数を超えた。ノートにしまって、あした届けてね。",net:"つながらなかった。少しあとで、もう一度。"}[res&&res.reason]||"届けられなかった。"; } })();
-  }
+  // 投稿: 「問い、1つできた」の「投稿する」（postnow）と、手直しの画面の「投稿する」（dosend）は同じ道
+  if(act==="postnow"||act==="dosend"){ grabTeen(); doPost(act==="dosend"); }
+  if(act==="fixq"){ grabTeen(); s.sending=true; s.warn=""; save(); render(); window.scrollTo(0,0); }
+  if(act==="unfix"){ grabTeen(); s.sending=false; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="readall"){ openReading(null,null); }
   if(act==="toggleOthers"){ openOthers=!openOthers; render(); }
   if(act==="toTeen"){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); save(); render(); window.scrollTo(0,0); }
