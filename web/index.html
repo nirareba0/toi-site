@@ -480,6 +480,8 @@ const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしい�
   const h=(location.hash||"").replace("#","");
   if(!e && h){ const m=h.split("-"); if(["teen","adult"].includes(m[0])){ e=m[0]; if(e==="teen"&&m[1]==="nande") feel="nande"; if(e==="adult"&&ADULT_TYPES[m[1]]) t=m[1]; } }
   if(p.get("src")) S.metrics.src=p.get("src");
+  // #notes（自分の答えが載った・反応・ほかの返事の知らせ）: 答える側で返事を出したことがある端末は、いま問いを出す側にいても答える側のノートへ（2026-12-02 だれでも両方の側に入れる＝B）
+  if(h==="notes"&&S.entry!=="adult"&&(S.metrics.adultFirst||S.adultFirst)){ S.entry="adult"; }
   if(h==="notes"&&S.entry!=="adult"){ location.replace("classic.html#notes"); return; }
   if(h==="adults") e="adult";
   if(h.indexOf("question/")===0){ PICK=h.slice(9); if(!e) e="adult"; }
@@ -613,7 +615,7 @@ function teenHome(){
   if(!unopened) h+=rvH;
   else if(envs.length){ h+=envSec(); }
   h+='<button type="button" class="cta" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><div><b>気持ちから始める（3分）</b><span>気持ちを選ぶ → 「なんで？」にする → 自分で答える</span></div></button>';
-  h+='<button type="button" class="choice" data-act="readall"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を読む</b><span>ほかの中高生の問いと、地域の大人の考え</span></div></button>';
+  h+='<button type="button" class="choice" data-act="readall"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を読む</b><span>ほかの人の問いと、答える人の考え</span></div></button>';
   if(envs.length&&!unopened) h+=envSec();
   if(unopened) h+=rvH;
   function envSec(){
@@ -626,12 +628,12 @@ function teenHome(){
   if(S.teenNotes.length){
     h+='<div class="list">'+S.teenNotes.slice().reverse().map(n=>
       '<div class="card note-item"><img src="'+FS(n.feel)+'" alt="'+FEELS[n.feel].name+'"><div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:4px">'+
-      '<span class="meta"><span>'+esc(ago(n))+'</span>'+(n.before>0&&n.after>0?'<span class="pill tag">'+FEELS[n.feel].name+' '+n.before+' → '+n.after+'</span>':'')+(n.sent?'<span class="pill wait">大人に届けた</span>':'')+'</span>'+
+      '<span class="meta"><span>'+esc(ago(n))+'</span>'+(n.before>0&&n.after>0?'<span class="pill tag">'+FEELS[n.feel].name+' '+n.before+' → '+n.after+'</span>':'')+(n.sent?'<span class="pill wait">届けた</span>':'')+'</span>'+
       '<span class="t">'+esc(n.q)+'</span>'+(n.ans?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
       '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'" style="min-height:36px;padding:2px 4px;font-size:.85rem">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
   h+='</section>';
-  if(mine.length) h+='<section class="sec"><h2>大人に届けた問い</h2><div class="list">'+mine.map(q=>'<div class="card"><span class="t">'+esc(q.text)+'</span><span class="meta">'+statusPill(q.status==="live"&&!q.replies.length?"waiting":q.status)+'</span>'+(q.status==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>'+crisisCard():'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>').join("")+'</div></section>';
+  if(mine.length) h+='<section class="sec"><h2>届けた問い</h2><div class="list">'+mine.map(q=>'<div class="card"><span class="t">'+esc(q.text)+'</span><span class="meta">'+statusPill(q.status==="live"&&!q.replies.length?"waiting":q.status)+'</span>'+(q.status==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>'+crisisCard():'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>').join("")+'</div></section>';
   h+='<section class="sec"><h2>切手帳</h2><p class="help">考えた日に1枚ふえます。何日つづいたかは数えません。</p>'+stampGrid(S.teenStamps)+'</section>';
   return h;
 }
@@ -655,7 +657,7 @@ function teenFlow(){
   if(t.stop) return h+'<h2 class="stephead" id="stepTitle" tabindex="-1">いまは、ひとりで考えなくていい</h2>'+
     '<p class="bigq">'+esc(t.q)+'</p><p>この問いは、ここで考えるより、いま話せるところのほうが合っていると思う。</p>'+crisisCard()+
     '<div class="row"><button type="button" class="btn btn-primary" data-fin2="keep">ノートにしまう</button><button type="button" class="btn-link" data-act="unstop">言葉を直す</button></div>'+
-    '<p class="help">この問いは、大人には届けていない。どこにも送っていない。</p>';
+    '<p class="help">この問いは、だれにも届けていない。どこにも送っていない。</p>';
   // 気持ちの入口から来た1枚目。まだ何も選んでいない・書いていないときだけ
   const L=t.land&&fe?LAND[t.feel]:null, say=t.feel==="nande"?'その「なんで？」、<br>投稿してみない？':'その「'+(fe?fe.name:"")+'」、<br>「なんで？」にして投稿してみない？';
   if(L&&!t.before&&!t.q.trim()&&(t.step===2||t.step===4))
@@ -721,8 +723,8 @@ function teenFlow(){
     if(flag) h+=crisisCard(); else if(t.feel!=="nande"&&(t.after>t.before||t.after===5)) h+=softLine();
     h+='<section class="sec"><h2>このあと、どうする？</h2>'+
       '<button type="button" class="choice" data-fin="keep"><img src="'+F("memo")+'" alt=""><div><b>ノートにしまう</b><span>問いと、自分の答えが残る</span></div></button>'+
-      '<button type="button" class="choice" data-fin="send"><img src="'+F("send")+'" alt=""><div><b>問いだけ、地域の大人に届ける</b><span>届く前に、届く文を確かめる画面がある</span></div></button>'+
-      '<button type="button" class="choice" data-fin="read"><img src="'+F("books")+'" alt=""><div><b>ノートにしまって、ほかの人の問いを読む</b><span>大人の考えも読める。読んだら「自分はどう思う？」も書ける</span></div></button>'+
+      '<button type="button" class="choice" data-fin="send"><img src="'+F("send")+'" alt=""><div><b>問いだけ、答える人に届ける</b><span>届く前に、届く文を確かめる画面がある</span></div></button>'+
+      '<button type="button" class="choice" data-fin="read"><img src="'+F("books")+'" alt=""><div><b>ノートにしまって、ほかの人の問いを読む</b><span>答える人の考えも読める。読んだら「自分はどう思う？」も書ける</span></div></button>'+
       '<div id="endNoKeep" style="text-align:center"><button type="button" class="btn-link" data-act="nokeep">しまわずにおわる</button></div></section>';
   }
   // 流れのどの段でも、相談先への道を1つ残す（大きいカードが出ているときは足さない）
@@ -731,7 +733,7 @@ function teenFlow(){
 }
 function sendView(){
   const t=S.tf;
-  return '<h2 class="stephead" id="stepTitle" tabindex="-1">大人に届くのは、この1文だけ</h2>'+
+  return '<h2 class="stephead" id="stepTitle" tabindex="-1">答える人に届くのは、この1文だけ</h2>'+
     '<div class="prompt"><label for="sendQ" class="help" style="font-family:var(--text);font-weight:400">名前・学校・だれかの名前が入っていたら、消してね。ここで直せる。</label><textarea class="box" id="sendQ" maxlength="120">'+esc(t.q)+'</textarea><p class="warn" id="sendWarn" hidden></p></div>'+
     '<p class="help">決まりと AI が確かめてから、なんでポストに載る（気になるものは運営が読む）。返事は、すぐには来ない。メモと答えは届かない。返事は、この端末の「ノート」に届く。</p>'+
     '<div class="row"><button type="button" class="btn btn-primary" data-act="dosend" id="doSend">届ける</button><button type="button" class="btn btn-secondary" data-fin2="keep">やめてノートにしまう</button></div>';
@@ -750,7 +752,7 @@ function finishTeen(kind){
 function openReading(noteId,feel){
   const qs=S.questions.filter(q=>q.status==="live"&&!q.mine&&q.replies.some(r=>r.status==="live")).sort((a,b)=>(feel?(b.feel===feel)-(a.feel===feel):0)).slice(0,4);
   const layer=openSheet('<h3 style="font-size:1.05rem">'+(feel?'「'+FEELS[feel].name+'」に近い問いから':'みんなの「なんで？」')+'</h3>'+
-    qs.map(q=>'<div class="card"><span class="meta">'+dotOf(q.feel)+''+FEELS[q.feel].name+'</span><span class="t">'+esc(q.text)+'</span><div class="others">'+q.replies.filter(r=>r.status==="live").map(r=>'<div class="other"><b>地域の大人 '+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div></div>').join("")+
+    qs.map(q=>'<div class="card"><span class="meta">'+dotOf(q.feel)+''+FEELS[q.feel].name+'</span><span class="t">'+esc(q.text)+'</span><div class="others">'+q.replies.filter(r=>r.status==="live").map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div></div>').join("")+
     '<div class="prompt"><label for="ownText">読んで、あなたはどう思った？（自分だけ・この端末のノートに残る）</label><textarea class="box" id="ownText" maxlength="160" placeholder="そうかな、と思ったところでもいい"></textarea></div>'+
     '<div class="row"><button type="button" class="btn btn-primary" id="saveOwn">ノートに残す</button><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button></div>',"読む");
   $("#saveOwn").onclick=()=>{ const v=$("#ownText").value.trim(); let n=noteId?S.teenNotes.find(x=>x.id===noteId):null;
@@ -775,7 +777,7 @@ const durOf=q=>Math.min(30000,Math.round(q.text.length/185*60000)+4000);
 function cardIdx(){ const c=adultCards(); return c.length?((S.adultIdx%c.length)+c.length)%c.length:0; }
 function curQ(){ const c=adultCards(); return c.length?c[cardIdx()]:null; }
 function qAt(i){ const c=adultCards(); return c.length?c[((i%c.length)+c.length)%c.length]:null; }
-const ORIGIN_TXT={paper:"館の紙に書かれた問い",borrowed:"本や番組などから借りた問い",web:"中高生の問い"};
+const ORIGIN_TXT={paper:"館の紙に書かれた問い",borrowed:"本や番組などから借りた問い",web:"アプリから届いた問い"};
 const NO_THANKS={paper:"館の紙の問いなので、お礼は届きません。",borrowed:"この問いは本や番組などから借りた問いなので、お礼は届きません。"};
 function qSlot(q){ return '<span class="meta">'+(q.rawFeel?dotOf(q.feel)+'「'+FEELS[q.feel].name+'」から生まれた問い':esc(ORIGIN_TXT[q.origin]||"問い"))+'</span><p class="q">'+esc(q.text)+'</p>'+(q.credit?'<p class="sig">— '+esc(q.credit)+' から借りた問い</p>':''); }
 const head=(q,n)=>q.text.length>n?q.text.slice(0,n)+"…":q.text;
@@ -857,7 +859,7 @@ function adultView(){
   const q=curQ(), saved=S.adultSaved.includes(q.id), n=cards.length;
   const others=q.replies.filter(r=>r.status==="live");
   const modeLine='';
-  const rules='<p class="help">1つの問いに返事は1回だけ。名前は出ません。中高生と個別にやり取りすることはありません。返事を書かずに、メモだけ残してもいい。</p>';
+  const rules='<p class="help">1つの問いに返事は1回だけ。名前は出ません。問いを出した人と個別にやり取りすることはありません。返事を書かずに、メモだけ残してもいい。</p>';
   // 形A（既定）: 並べる。見くらべてから1つ選ぶ。1つ選んでいる間（why=pick）だけ、その問いの札を出す
   if(S.adultMode==="list"&&aRun.why!=="pick"){
     const all=aRun.listAll, ordered=listOrder(cards), shown=all?ordered:ordered.slice(0,3);
@@ -876,10 +878,10 @@ function adultView(){
      '<div class="qmore">'+(pick?'<button type="button" class="btn-link" data-act="aplay">← 一覧にもどる</button>':'<button type="button" class="btn-link" data-act="aprev">← ひとつ前</button><button type="button" class="btn-link" data-act="anext">次の問い →</button>')+'</div>'+
      '</div>';
   if(aRun.homeNow==="save") h+=homeCard("save");
-  if(others.length) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'ほかの大人の考えを閉じる':'ほかの大人の考えを先に読む（'+others.length+'人）')+'</button>'+(openOthers?'<div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+'<p class="help">先に読んでも、読まずに考えてもいい。ちがう考えが並ぶほど、中高生が自分で選べます。</p></div>';
+  if(others.length) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'ほかの人の考えを閉じる':'ほかの人の考えを先に読む（'+others.length+'人）')+'</button>'+(openOthers?'<div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+'<p class="help">先に読んでも、読まずに考えてもいい。ちがう考えが並ぶほど、問いを出した人が自分で選べます。</p></div>';
   else h+='<p class="help">まだだれも考えていない問いです。最初の1人になれます。</p>';
   h+='</section>';
-  h+='<p class="help">1つの問いに返事は1回だけ。名前は出ません。中高生と個別にやり取りすることはありません。'+(q.hasAsker?'お礼は、問いを書いた中高生が返事を読んでから絵で届きます。':(NO_THANKS[q.origin]||NO_THANKS.borrowed))+(S.adultType?' <button type="button" class="btn-link" data-act="retype">タイプを変える</button>':'')+'</p>';
+  h+='<p class="help">1つの問いに返事は1回だけ。名前は出ません。問いを出した人と個別にやり取りすることはありません。'+(q.hasAsker?'お礼は、問いを書いた人が返事を読んでから絵で届きます。':(NO_THANKS[q.origin]||NO_THANKS.borrowed))+(S.adultType?' <button type="button" class="btn-link" data-act="retype">タイプを変える</button>':'')+'</p>';
   h+='<p class="help" style="text-align:right"><button type="button" class="btn-link" data-report="'+q.id+'" style="min-height:36px;padding:2px;font-size:.85rem">心配な書きこみかも → 運営に知らせる</button></p>';
   return h+modeLine;
 }
@@ -887,7 +889,7 @@ function adultView(){
 function adultEndView(){
   const e=aRun.end; let h='<section class="sec endcard">';
   if(e.kind==="reply"){
-    h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.again?'直して出しました。':'返事を出しました。')+'</h2>'+(e.q?'<div class="paper card"><span class="quote">'+esc(e.q)+'</span><span style="white-space:pre-wrap">'+esc(e.text)+'</span></div>':'')+'<p>決まりと AI が確かめて、通ればそのまま載ります（気になるところがあれば、理由が「お知らせ」に出て、直して出せます）。'+(e.hasAsker?'お礼は、問いを書いた中高生が読んでから絵で届きます（届かないこともあります）。届いたかは「ノート」で分かります。':(NO_THANKS[e.origin]||NO_THANKS.borrowed)+'載ったかは「ノート」で分かります。')+'</p>';
+    h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.again?'直して出しました。':'返事を出しました。')+'</h2>'+(e.q?'<div class="paper card"><span class="quote">'+esc(e.q)+'</span><span style="white-space:pre-wrap">'+esc(e.text)+'</span></div>':'')+'<p>決まりと AI が確かめて、通ればそのまま載ります（気になるところがあれば、理由が「お知らせ」に出て、直して出せます）。'+(e.hasAsker?'お礼は、問いを書いた人が読んでから絵で届きます（届かないこともあります）。届いたかは「ノート」で分かります。':(NO_THANKS[e.origin]||NO_THANKS.borrowed)+'載ったかは「ノート」で分かります。')+'</p>';
     if(e.st) h+='<div class="stamp-got">'+img(e.st)+'<span>切手（'+ICONS[e.st].name+'）が1枚ふえました。</span></div>';
     if(e.home) h+='<p class="help" style="margin:0">お礼が届いたか見に来るなら、ホーム画面に置いておくと早い。<button type="button" class="btn-link" data-act="homeHow" style="min-height:36px;padding:2px 4px">置き方を見る</button></p>';
   } else {
@@ -906,7 +908,7 @@ function adultNote(){
   // 新しく届いたお礼は、見たこの1回だけ印を付ける（次に開いたときは外れる）
   const seenFrom=S.thanksSeen; if(S.newThanks||S.thanksSeen<S.adultThanks.length){ S.newThanks=false; S.thanksSeen=S.adultThanks.length; save(); }
   const mineR=myReplies();
-  let h=guide('お礼は、中高生が返事を読んでから届きます。どの返事へのものかは分からないように、このポストにまとめて届きます。数はくらべません。');
+  let h=guide('お礼は、問いを書いた人が返事を読んでから届きます。どの返事へのものかは分からないように、このポストにまとめて届きます。数はくらべません。');
   const fresh=S.adultThanks.length-seenFrom;
   h+='<section class="sec"><h2>お礼のポスト</h2>'+(fresh>0?'<p class="nudge" style="margin:0">新しく届いた '+fresh+'枚（色の輪のついた絵）</p>':'')+'<div class="paper pile">'+(S.adultThanks.length?S.adultThanks.map((k,i)=>img(k,"t"+(i%3)+(i>=seenFrom?" fresh":""))).join(""):'<span class="help">まだ届いていません</span>')+'</div></section>';
   const savedQ=S.adultSaved.map(id=>S.questions.find(x=>x.id===id)).filter(Boolean);
@@ -948,7 +950,7 @@ function thinkFlow(qid){
     } else {
       const lines=[af.first,af.memory,af.doubt].map(s=>s.trim()).filter(Boolean);
       if(held) h+='<p class="warn" style="margin:0">前の返事は「今は載せません」でした。'+esc(held.holdFrom||"運営から")+': '+esc(held.holdWhy||"載せない理由は、運営が選んでいるところ")+'。直して出すと、もう一度確かめてから載ります。</p>';
-      h+='<p class="help">メモの全部ではなく、相手に渡したいところだけ。最後に、相手が自分で考えられる問いを1つ添えると、中高生が自分で考えはじめます。</p>';
+      h+='<p class="help">メモの全部ではなく、相手に渡したいところだけ。最後に、相手が自分で考えられる問いを1つ添えると、問いを出した人が自分で考えはじめます。</p>';
       h+='<div class="chips"><button type="button" class="chip-btn" data-addtxt="わたしは、">「わたしは、」</button><button type="button" class="chip-btn" data-addtxt="あなたはどう思う？">「あなたはどう思う？」</button></div>';
       h+='<div class="paper letter"><label for="replyText">返事（400字まで）</label><textarea id="replyText" maxlength="500" placeholder="わたしは、">'+esc(af.reply)+'</textarea></div><div class="count" id="replyCount">'+af.reply.trim().length+' / 400</div><p class="warn" id="replyWarn" hidden></p>';
       if(lines.length) h+='<div class="sec"><span class="help">メモから使う行を選ぶ</span>'+lines.map((l,i)=>'<div class="memoline"><span>'+esc(l)+'</span><button type="button" class="btn btn-secondary" data-use="'+i+'"'+(af.reply.includes(l)?' disabled>入れた':'>この行を使う')+'</button></div>').join("")+'</div>';
@@ -1055,7 +1057,7 @@ function openLetter(qid,rid){
   const leave=()=>{ keepOwn(); closeSheet(); render(); };
   openSheet('<p class="quote">'+esc(q.text)+'</p>'+
     '<div class="paper letter"><label>'+esc(r.from)+'より</label><div class="body">'+esc(r.text)+'</div></div>'+
-    '<p class="help">これは答えではなく、ひとりの大人の考え。あなたはどう思う？</p>'+
+    '<p class="help">これは答えではなく、ひとりの人の考え。あなたはどう思う？</p>'+
     '<div class="prompt"><label for="ownLetter">読んで、自分はどう思った？（自分だけ・ノートに残る）</label><textarea class="box" id="ownLetter" maxlength="160"></textarea></div>'+
     '<div id="thxArea">'+(r.thanked?thanked():r.thankable===false?'<p class="help">この返事を書いた人には、お礼の絵を届ける道がない（館で受け取った返事など）。読んで思ったことは、上に書けばノートに残る。</p>':'<h3 style="font-size:1rem">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
       '<div class="row"><button type="button" class="btn btn-primary" id="sendThanks"'+(pick?'':' disabled')+'>お礼を送る</button></div><p class="help">ことばは付けられません。だれが送ったかは相手に分かりません。</p>')+'</div>'+
@@ -1066,7 +1068,7 @@ function openLetter(qid,rid){
     if(!res||!res.ok){ send.disabled=false; toast(res&&(res.reason==="not_asker"||res.reason==="no_author")?"この返事には、お礼を送れません":"つながりませんでした。少しあとで"); return; }
     r.thanked=pick; save(); $("#thxArea").innerHTML=thanked(); toast("お礼を届けました"); };
   $("#closeSheet").onclick=leave;
-  $("#reportSheet").onclick=async()=>{ try{ const x=await rpc("next_report",{p_client_hash:HASH,p_question_id:q.id,p_body:"届いた返事について（中高生から）"}); toast(x&&x.ok?"運営に知らせました。運営が読み直します":"いまは知らせられませんでした"); }catch(e){ toast("つながりませんでした。少しあとで"); } };
+  $("#reportSheet").onclick=async()=>{ try{ const x=await rpc("next_report",{p_client_hash:HASH,p_question_id:q.id,p_body:"届いた返事について（問いを出した人から）"}); toast(x&&x.ok?"運営に知らせました。運営が読み直します":"いまは知らせられませんでした"); }catch(e){ toast("つながりませんでした。少しあとで"); } };
 }
 
 // ---- 操作 ----
