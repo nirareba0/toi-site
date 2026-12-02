@@ -234,6 +234,22 @@ textarea.box{min-height:88px;line-height:1.7}
 .others{display:flex;flex-direction:column;gap:8px}
 .other{background:var(--pale);border-radius:12px;padding:10px 12px;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .other b{display:block;font-size:.78rem;color:var(--blue);font-family:var(--heading)}
+/* AI の視点（3人が食い違う。左の色で人を分ける） */
+.aiv-box{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.aiv-top{margin:0;font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.aiv-top b{color:var(--body);font-family:var(--heading);margin-right:4px}
+.aiv{background:var(--white);border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:12px;padding:10px 12px;font-size:.9rem;overflow-wrap:anywhere}
+.aiv:nth-of-type(3n+2){border-left-color:#e0855f}
+.aiv:nth-of-type(3n+3){border-left-color:#3a9a6b}
+.aiv-who{display:inline-block;font-size:.75rem;font-family:var(--heading);color:var(--blue);background:var(--tag);border-radius:999px;padding:1px 8px}
+.aiv-hl{display:block;font-size:1rem;line-height:1.45;margin:6px 0 2px}
+.aiv p{margin:4px 0}
+.aiv .aiv-ask{color:var(--muted)}
+.aiv details{font-size:.82rem;color:var(--muted);margin-top:4px}
+.aiv summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.aiv blockquote{margin:4px 0}
+.aiv cite{display:block;font-style:normal;font-size:.75rem;margin-top:2px}
+.aiv-note{margin:0;font-size:.75rem;color:var(--muted)}
 .memoline{display:flex;gap:8px;align-items:flex-start;background:var(--white);border:1px solid var(--border-light);border-radius:10px;padding:8px 10px;font-size:.88rem}
 .memoline span{flex:1;min-width:0;overflow-wrap:anywhere}
 .memoline button{flex:none;min-height:36px}
@@ -485,6 +501,18 @@ async function refresh(){
   try{ const [l,m]=await Promise.all([rpc("next_questions",{p_client_hash:HASH}),HASH==="anon-hash"?null:rpc("next_mine",{p_client_hash:HASH})]);
     SV.list=l||[]; if(m) SV.mine=m; SV.loaded=true; SV.error=""; }catch(e){ SV.error=String(e.message||e); }
   buildQuestions(); }
+// ---- AI の視点（12-02 本人の決め A: 返事の無い問いに、最初から並べて出す）----
+// 中身は data/perspectives.json（問いの id ごと。作るのは運営の PC の scripts/ai-perspectives/export.mjs）。
+// 人の返事（q.replies）には混ぜない（お礼・知らせ・「返事 N人」の数が動くため）。読めなくても、画面は前のまま
+const PV={items:{}};
+async function loadAI(){ try{ const r=await fetch("data/perspectives.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.items&&typeof j.items==="object"){ PV.items=j.items; return true; } }catch(e){} return false; }
+const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.voices.length?v:null; };
+function aiBlock(v){
+  return '<div class="aiv-box"><p class="aiv-top"><b>AI の視点</b>'+(v.axis?'わかれ目: '+esc(v.axis):'')+'</p>'+
+    v.voices.map(x=>'<div class="aiv"><span class="aiv-who">'+esc(x.name)+'</span><b class="aiv-hl">'+esc(x.headline)+'</b><p>'+esc(x.answer)+'</p>'+
+      (x.ask_back?'<p class="aiv-ask">→ '+esc(x.ask_back)+'</p>':'')+
+      ((x.quotes||[]).length?'<details><summary>原典の言葉</summary>'+x.quotes.map(c=>'<blockquote class="quote">'+esc(c.text)+'<cite>'+esc(c.ref)+'</cite></blockquote>').join("")+'</details>':'')+'</div>').join("")+
+    '<p class="aiv-note">AI が、古典の言葉（著作権の切れたもの）をもとに書いた見方です。本人が言ったことではありません。「原典の言葉」は原典どおり。</p></div>'; }
 const offlineMsg=()=>SV.error?'<p class="warn" role="status">いま、問いを読みこめません（'+(SV.error==="no_config"?'つなぐ設定がありません':'つながりませんでした')+'）。少しあとで開き直してください。</p>':'';
 
 // 入口の指定（?e=teen&feel=nande&src=… 。#teen・#teen-nande・#adult-b・#staff でも入れる）
@@ -634,7 +662,7 @@ function teenHome(){
   if(!unopened) h+=rvH;
   else if(envs.length){ h+=envSec(); }
   h+='<button type="button" class="cta" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><div><b>気持ちから始める（3分）</b><span>気持ちを選ぶ → 「なんで？」にする → 自分で答える</span></div></button>';
-  h+='<button type="button" class="choice" data-act="readall"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を読む</b><span>ほかの人の問いと、応える人の考え</span></div></button>';
+  h+='<button type="button" class="choice" data-act="readall"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を読む</b><span>ほかの人の問いと、応える人の考え・AI の視点</span></div></button>';
   if(envs.length&&!unopened) h+=envSec();
   if(unopened) h+=rvH;
   function envSec(){
@@ -790,9 +818,13 @@ function finishTeen(kind){
   teenEnd={kind,q:note.q,ans:note.ans,st}; render(); window.scrollTo(0,0);
 }
 function openReading(noteId,feel){
-  const qs=S.questions.filter(q=>q.status==="live"&&!q.mine&&q.replies.some(r=>r.status==="live")).sort((a,b)=>(feel?(b.feel===feel)-(a.feel===feel):0)).slice(0,4);
+  // 人の返事がある問いと、AI の視点がある問い（返事がまだ無くても読める）。開くたびに混ぜる
+  const qs=S.questions.filter(q=>q.status==="live"&&!q.mine&&(q.replies.some(r=>r.status==="live")||aiOf(q))).map(q=>[Math.random(),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])
+    .sort((a,b)=>(feel?(b.feel===feel)-(a.feel===feel):0)).slice(0,3);
   const layer=openSheet('<h3 style="font-size:1.05rem">'+(feel?'「'+FEELS[feel].name+'」に近い問いから':'みんなの「なんで？」')+'</h3>'+
-    qs.map(q=>'<div class="card"><span class="meta">'+dotOf(q.feel)+''+FEELS[q.feel].name+'</span><span class="t">'+esc(q.text)+'</span><div class="others">'+q.replies.filter(r=>r.status==="live").map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div></div>').join("")+
+    qs.map(q=>{ const rs=q.replies.filter(r=>r.status==="live"), ai=aiOf(q);
+      return '<div class="card"><span class="meta">'+dotOf(q.feel)+''+FEELS[q.feel].name+'</span><span class="t">'+esc(q.text)+'</span>'+
+        (rs.length?'<div class="others">'+rs.map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+(ai?aiBlock(ai):'')+'</div>'; }).join("")+
     '<div class="prompt"><label for="ownText">読んで、あなたはどう思った？（自分だけ・この端末のノートに残る）</label><textarea class="box" id="ownText" maxlength="160" placeholder="そうかな、と思ったところでもいい"></textarea></div>'+
     '<div class="row"><button type="button" class="btn btn-primary" id="saveOwn">ノートに残す</button><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button></div>',"読む");
   $("#saveOwn").onclick=()=>{ const v=$("#ownText").value.trim(); let n=noteId?S.teenNotes.find(x=>x.id===noteId):null;
@@ -1012,7 +1044,10 @@ function adultView(){
      '<div class="qmore">'+(pick?'<button type="button" class="btn-link" data-act="aplay">← 一覧にもどる</button>':'<button type="button" class="btn-link" data-act="aprev">← ひとつ前</button><button type="button" class="btn-link" data-act="anext">次の問い →</button>')+'</div>'+
      '</div>';
   if(aRun.homeNow==="save") h+=homeCard("save");
-  if(others.length) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'ほかの人の考えを閉じる':'ほかの人の考えを先に読む（'+others.length+'人）')+'</button>'+(openOthers?'<div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+'<p class="help">先に読んでも、読まずに考えてもいい。ちがう考えが並ぶほど、問いを出した人が自分で選べます。</p></div>';
+  // 応える側では、AI の視点も人の考えと同じく「先に読む」で畳む（書く前に寄らないように・12-02【仮】）
+  const ai=aiOf(q);
+  if(others.length) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'ほかの人の考えを閉じる':'ほかの人の考えを先に読む（'+others.length+'人'+(ai?'・AI の視点':'')+'）')+'</button>'+(openOthers?'<div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div>'+(ai?aiBlock(ai):''):'')+'<p class="help">先に読んでも、読まずに考えてもいい。ちがう考えが並ぶほど、問いを出した人が自分で選べます。</p></div>';
+  else if(ai) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'AI の視点を閉じる':'AI の視点を先に読む（'+ai.voices.length+'人）')+'</button>'+(openOthers?aiBlock(ai):'')+'<p class="help">人の返事はまだありません。最初の1人になれます。AI の視点は、先に読んでも、読まずに考えてもいい。</p></div>';
   else h+='<p class="help">まだだれも考えていない問いです。最初の1人になれます。</p>';
   h+='</section>';
   h+='<p class="help">1つの問いに返事は1回だけ。名前は出ません。問いを出した人と個別にやり取りすることはありません。'+(q.hasAsker?'お礼は、問いを書いた人が返事を読んでから絵で届きます。':(NO_THANKS[q.origin]||NO_THANKS.borrowed))+(S.adultType?' <button type="button" class="btn-link" data-act="retype">タイプを変える</button>':'')+'</p>';
@@ -1326,6 +1361,7 @@ window.addEventListener("hashchange",()=>location.reload());
   if(!API.ok) SV.error="no_config";
   HASH=await clientHash();
   if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+  loadAI().then(ok=>{ if(ok&&!$("#layer").innerHTML) render(); });
   await refresh();
   // #question/<id>: 自分の問いならノート、大人として読める問いならその問いを開く（無ければ一覧のまま）
   if(PICK){ const mineQ=S.questions.find(q=>q.id===PICK&&q.mine);

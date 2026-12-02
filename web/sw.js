@@ -6,7 +6,7 @@
 // 手元置き: 画面のファイル（html・css・js・mjs・アイコン・manifest）だけ。いつも先に通信で新しい版を取り、つながらないときだけ手元のものを出す
 //   （サイトは毎日作り直すので、古い画面を先に出さない）。問いと返事（Supabase）・問いごとのページ（q/）は持たない。
 // 画面のファイルの置き場を大きく変えたら CACHE の版を上げる（古い置き場は activate で消える）。
-const CACHE = 'nandepost-shell-2026-12-02-post2';
+const CACHE = 'nandepost-shell-2026-12-02-ai1';
 const SHELL = ['./', 'index.html', 'classic.html', 'style.css', 'js/app.js', 'js/api.js', 'js/core.mjs', 'js/line.js', 'js/push.mjs', 'js/standalone.mjs', 'js/staff.mjs', 'js/config.js',
   'site.webmanifest', 'assets/icon-192.png', 'assets/mark-kamo.png'];
 
