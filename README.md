@@ -215,6 +215,22 @@ LINE の ID の代わりに、端末の `client_hash`（投函・通知と同じ
 
 テスト: `web/tests/staff.test.mjs`・`supabase/tests/staff-review.test.mjs`。
 
+### スマホでなく、この PC で（2026-12-02〜・いまの既定）
+
+本人「運営の端末はべつにいらないかな、このPCで作業できればいい」。スマホの登録はしない。見回り役（Agy）が動いている PC を運営にする。
+スマホの `#staff` と同じ関数（`staff_status`・`staff_queue`・`staff_agy_marks`・`staff_decide`）を呼ぶだけで、DB は何も変えていない。
+
+| すること | 打つもの |
+|---|---|
+| 登録（1回だけ） | `node scripts/staff-pc.mjs --register` → 出た1行 `select toi_staff_pair('123456', '<PC 名>');` を10分以内に SQL Editor で流す。印は Windows の資格情報（`nandepost-staff`）にだけ置き、画面には出ない |
+| 運営が読むものを見る | `node scripts/staff-pc.mjs`（live では Agy が止めた・決まりで保留・6時間だれも読んでいないもの。`toi_review_pending` と同じ決まり）。全部なら `--all`、数だけなら `--count` |
+| 1件を決める | `node scripts/staff-pc.mjs --decide <id の頭> approve`（載せる）・`reject`（載せない）・`restore`（載せないを戻す）・`hold`（そのまま）。**決めるのは人**。Claude に頼むときも、1件ずつ「載せて」「載せないで」と言う |
+| 知らせ | 見回り役を `--notice` 付きで回すと、1回ごとにこの PC に Windows の通知を出す: 運営が読むものが増えたとき（同じ数なら12時間あける）と、判定が3回続けて落ちたとき（落ち続けていれば6時間ごと）。通知に本文・名前は載せない。状態は `%LOCALAPPDATA%\AIOS\agy-worker\pc-notice.json`（数と時刻だけ） |
+
+判定が続けて落ちる知らせを足したのは、2026-12-01〜02 に Agy の更新でモデルの名前（`gemini-3.8-flash-low`）が消え、判定が約25時間すべて落ちていたのに、だれにも知らせが届かなかったため（落ちたものは載せないので、変なものは載っていない。載るのが止まっていた）。モデルは判定役 `scripts/agy-review/judge.mjs` の `MODEL`（環境変数 `AGY_MODEL` で差し替えられる）。
+
+テスト: `supabase/tests/staff-pc.test.mjs`（PGlite。登録・live で下げたものだけが出る・6時間・PC から載せる／載せない・知らせの間合い）。
+
 ## 載せる前の確かめを Agy に（DB の側だけ・2026-11-22〜。本番には流していない）
 
 人が1件ずつ承認するのをやめ、①決まり（上の下読み）→ ②Agy（手元 PC の見回り役）→ ③止めたものだけ人、の3段にする（本人の決めは「乙」＝書いた本人にはすぐ、ほかの人には Agy が通してから）。設計は AIOS の `core/projects/toi-corner/specs/agy-review-design-20261114.md`。

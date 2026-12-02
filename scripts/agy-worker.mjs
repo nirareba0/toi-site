@@ -111,7 +111,7 @@ async function main() {
     return;
   }
   if (!argv.includes('--once') && !argv.includes('--loop')) {
-    console.log('使い方: node scripts/agy-worker.mjs --register | --once | --loop <秒>  [--api <URL>] [--limit <件数>]');
+    console.log('使い方: node scripts/agy-worker.mjs --register | --once | --loop <秒>  [--api <URL>] [--limit <件数>] [--notice（この PC に Windows の通知を出す）]');
     return;
   }
   const cfg = readConfig();
@@ -124,11 +124,21 @@ async function main() {
   const every = Number(arg('--loop', 0));
   for (;;) {
     const at = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
+    let run = { ok: false, taken: 0, decided: 0, retry: 0 };
     try {
       const s = await runOnce({ rpc, judge, token, limit, log: console.log });
+      run = { ok: true, ...s };
       console.log(`${at} 動かし方=${s.mode} 取った=${s.taken} 書き戻した=${s.decided} 載せた=${s.published} もう一度=${s.retry} ${JSON.stringify(s.verdicts)}`);
     } catch (e) {
       console.error(`${at} 止まった: ${e.message}`);   // 次の回にまた試す（乙なので、遅れるだけ）
+    }
+    // この PC に知らせる（2026-12-02 本人「このPCで作業できればいい」）: 運営が読むものが増えた・判定が続けて落ちている
+    if (argv.includes('--notice')) {
+      try {
+        const { pcNotice } = await import('./staff-pc.mjs');
+        const n = await pcNotice({ rpc, run });
+        for (const t of n.toasts) console.log(`  知らせた: ${t.title}`);
+      } catch (e) { console.error(`  知らせを出せなかった: ${e.message}`); }
     }
     if (!every) break;
     await new Promise((r) => setTimeout(r, every * 1000));
