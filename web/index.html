@@ -237,6 +237,9 @@ textarea.box{min-height:88px;line-height:1.7}
 @media (prefers-reduced-motion: reduce){.tick i{animation:none;transform:scaleX(1);opacity:.35}}
 .others{display:flex;flex-direction:column;gap:8px}
 .other{background:var(--pale);border-radius:12px;padding:10px 12px;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
+/* みんなの問いでは、人の返事を古典の言葉と同じ大きさに（Fable 12-03 直し1） */
+.tbq .other{font-size:1.02rem;line-height:1.6;font-family:var(--heading)}
+.subhead{display:block;font-size:.78rem;font-family:var(--heading);color:var(--muted);margin:6px 0 -2px}
 .other b{display:block;font-size:.78rem;color:var(--blue);font-family:var(--heading)}
 /* AI の視点（12-03 棚の作り: 古典の言葉が主役。人ごとに左の色を決める） */
 .aiv-box{display:flex;flex-direction:column;gap:8px;margin-top:6px}
@@ -250,11 +253,16 @@ textarea.box{min-height:88px;line-height:1.7}
 .aiv-label{display:inline-block;font-size:.7rem;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:0 4px;margin-right:6px;vertical-align:1px}
 .aiv cite{display:block;font-style:normal;font-size:.75rem;color:var(--muted);margin-top:2px}
 .aiv .aiv-scene{font-size:.8rem;color:var(--muted)}
-.aiv .aiv-ans{margin:8px 0 6px;padding:8px 10px;background:var(--tag);border-radius:8px;line-height:1.6}
+.aiv .aiv-ans{margin:8px 0 6px;padding:8px 10px;background:var(--white);border:1px dashed var(--border);border-radius:8px;line-height:1.6}
 .aiv .aiv-ans .aiv-label{display:block;width:max-content;margin:0 0 4px}
 .aiv .aiv-ask{margin-top:8px;padding-top:6px;border-top:1px dashed var(--border)}
 .aiv details{font-size:.8rem;color:var(--muted);margin-top:2px}
-.aiv summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.aiv summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--blue);font-weight:700;list-style:none}
+.aiv summary::-webkit-details-marker{display:none}
+.aiv summary::before{content:"▸";margin-right:6px;transition:transform .15s}
+.aiv details[open]>summary::before{transform:rotate(90deg)}
+.aiv details.aiv-more{font-size:.9rem;color:inherit;border-top:1px dashed var(--border);margin-top:8px}
+.aiv details details{margin-left:2px}
 .aiv blockquote{margin:2px 0 4px}
 .aiv-note{margin:0;font-size:.78rem;color:var(--muted)}
 .memoline{display:flex;gap:8px;align-items:flex-start;background:var(--white);border:1px solid var(--border-light);border-radius:10px;padding:8px 10px;font-size:.88rem}
@@ -517,17 +525,22 @@ async function loadAI(){ try{ const r=await fetch("data/perspectives.json",{cach
 const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.voices.length?v:null; };
 // 人ごとの色（問いが変わっても同じ人は同じ色）
 const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585",nietzsche:"#3a5bab",socrates:"#2f8a5c",christ:"#8c4f80",miki:"#55803a",kenji:"#c1622f",marcus:"#5f6670"};
-function aiBlock(v){
-  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。言葉は本の訳文どおり。<b>訳・言い換え・応え・問い返しは AI</b> が書いたものです。</p>'+
-    (v.axis?'<p class="aiv-top"><b>わかれ目</b>'+esc(v.axis)+'</p>':'')+
-    v.voices.map(x=>{ const en=x.plain_label==="AI の訳";
-      return '<div class="aiv" style="--c:'+(AIC[x.key]||"var(--blue)")+'"><span class="aiv-who">'+esc(x.name)+'</span>'+
-        (en&&x.plain ? '<p class="aiv-q">「'+esc(x.plain)+'」</p><p class="aiv-plain"><span class="aiv-label">AI の訳</span></p><details><summary>英語の本の言葉</summary><blockquote lang="en">'+esc(x.text)+'</blockquote></details>'
-          : '<p class="aiv-q">「'+esc(x.text)+'」</p>'+(x.plain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':''))+
-        (x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
+// 12-03 Fable のレビュー 直し1: 最初は「名前・言葉・問い返し」だけ。AI の応え・出典・場面・英語は「応えと出どころを読む」に畳む
+// opt.adult: 応える側（大人）の画面。問い返しは中高生あてなので札を「中高生への問い返し」にする
+function aiBlock(v,opt){ opt=opt||{};
+  const hasEn=v.voices.some(x=>x.plain_label==="AI の訳"&&x.plain);
+  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+'わかれ目・言い換え・応え・問い返しも AI が書いています。</p>'+
+    (v.axis?'<p class="aiv-top"><b>わかれ目（AI）</b>'+esc(v.axis)+'</p>':'')+
+    v.voices.map(x=>{ const en=x.plain_label==="AI の訳"&&!!x.plain;
+      const more=(x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
         '<cite>'+esc(x.ref)+'</cite>'+
-        (x.scene?'<p class="aiv-scene">'+esc(x.scene)+'</p>':'')+
-        (x.ask_back?'<p class="aiv-ask"><span class="aiv-label">AI の問い返し</span>'+esc(x.ask_back)+'</p>':'')+'</div>'; }).join("")+'</div>'; }
+        (x.scene?'<p class="aiv-scene"><span class="aiv-label">どんな場面の言葉か（AI）</span>'+esc(x.scene)+'</p>':'')+
+        (en?'<details><summary>英語の本の言葉</summary><blockquote lang="en">'+esc(x.text)+'</blockquote></details>':'');
+      return '<div class="aiv" style="--c:'+(AIC[x.key]||"var(--blue)")+'"><span class="aiv-who">'+esc(x.name)+'</span>'+(en?' <span class="aiv-label">AI の訳</span>':'')+
+        (en ? '<p class="aiv-q">「'+esc(x.plain)+'」</p>'
+          : '<p class="aiv-q">「'+esc(x.text)+'」</p>'+(x.plain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':''))+
+        (x.ask_back?'<p class="aiv-ask"><span class="aiv-label">'+(opt.adult?'中高生への問い返し（AI）':'AI の問い返し')+'</span>'+esc(x.ask_back)+'</p>':'')+
+        '<details class="aiv-more"><summary>'+(x.answer?'応えと出どころを読む':'出どころを読む')+'</summary>'+more+'</details></div>'; }).join("")+'</div>'; }
 const offlineMsg=()=>SV.error?'<p class="warn" role="status">いま、問いを読みこめません（'+(SV.error==="no_config"?'つなぐ設定がありません':'つながりませんでした')+'）。少しあとで開き直してください。</p>':'';
 
 // 入口の指定（?e=teen&feel=nande&src=… 。#teen・#teen-nande・#adult-b・#staff でも入れる）
@@ -654,6 +667,8 @@ function teenEndView(){
   if(e.st) h+='<div class="stamp-got">'+img(e.st)+'<span>切手（'+ICONS[e.st].name+'）が1枚ふえた。</span></div>';
   h+='<p>何日かしたら、同じ問いにもう1回答えてみて。答えが変わっていたら、それが考えたあと。</p>';
   h+='<div class="row"><button type="button" class="btn btn-primary" data-act="endNote">ノートを見る</button><button type="button" class="btn btn-secondary" data-act="endHome">おわる</button></div>';
+  // 考え終えた直後に、人の考えを読む道（Fable 12-03 直し3）
+  h+='<button type="button" class="choice" data-act="tbrowse"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span>ほかの人の問いと、応える人の返事</span></div></button>';
   return h+'</section>';
 }
 function againSheet(id){ const n=S.teenNotes.find(x=>x.id===id); if(!n) return;
@@ -692,7 +707,7 @@ function teenHome(){
     h+='<div class="list">'+S.teenNotes.slice().reverse().map(n=>
       '<div class="card note-item"><img src="'+FS(n.feel)+'" alt="'+FEELS[n.feel].name+'"><div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:4px">'+
       '<span class="meta"><span>'+esc(ago(n))+'</span>'+(n.before>0&&n.after>0?'<span class="pill tag">'+FEELS[n.feel].name+' '+n.before+' → '+n.after+'</span>':'')+(n.sent?'<span class="pill wait">届けた</span>':'')+'</span>'+
-      '<span class="t">'+esc(n.q)+'</span>'+(n.ans?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
+      '<span class="t">'+(n.read?'<span class="help" style="margin:0;display:block">読んだ問い</span>'+esc(n.read):esc(n.q))+'</span>'+(n.ans?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
       '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'" style="min-height:36px;padding:2px 4px;font-size:.85rem">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
   h+='</section>';
@@ -853,9 +868,9 @@ function openReading(noteId,feel){
 let tBrowse=null;
 const tbCards=()=>S.questions.filter(q=>q.status==="live"&&!q.mine);
 function tbPool(){ const g=tBrowse.genre||"", c=tbCards(); return g?c.filter(x=>x.theme===g):c; }
-function tbShown(){ const has=q=>q.replies.some(r=>r.status==="live")||!!aiOf(q), rec=tBrowse.recent;
-  // 読めるもの（返事か古典の言葉）がある問いを先に。さっき見せた問いは後ろへ
-  return shuffleSeed(tbPool(),tBrowse.seed).map(q=>[(rec.includes(q.id)?2:0)+(has(q)?0:1),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,3); }
+function tbShown(){ const rank=q=>q.replies.some(r=>r.status==="live")?0:aiOf(q)?1:2, rec=tBrowse.recent;
+  // 人の返事がある問い → 古典の言葉だけの問い → まだ何も無い問い（Fable 12-03 直し1）。さっき見せた問いは後ろへ
+  return shuffleSeed(tbPool(),tBrowse.seed).map(q=>[(rec.includes(q.id)?3:0)+rank(q),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,3); }
 function teenBrowseView(){
   const gs=genresOf(tbCards()), shown=tbShown();
   let h='<p style="margin:0"><button type="button" class="btn-link" data-act="tbClose">← ノートにもどる</button></p>';
@@ -864,18 +879,21 @@ function teenBrowseView(){
   if(!shown.length) h+='<p class="help">'+(SV.loaded?'いま読める問いはありません。':'問いを読みこんでいます…')+'</p>';
   h+='<div class="list">'+shown.map(q=>{ const rs=q.replies.filter(r=>r.status==="live"), ai=aiOf(q), open=tBrowse.open.includes(q.id);
     const marks='<span class="marks"><span class="pill tag">'+(rs.length?'返事 '+rs.length+'人':'返事はまだ')+'</span>'+(ai?'<span class="pill tag">古典の言葉 '+ai.voices.length+'つ</span>':'')+'</span>';
-    return '<div class="card tbq"><span class="meta">'+dotOf(q.feel)+esc(q.theme||FEELS[q.feel].name)+'</span><span class="t">'+esc(q.text)+'</span>'+marks+
+    return '<div class="card tbq" id="tbq-'+q.id+'"><span class="meta">'+dotOf(q.feel)+esc(q.theme||FEELS[q.feel].name)+'</span><span class="t">'+esc(q.text)+'</span>'+marks+
       (rs.length||ai?'<button type="button" class="btn btn-secondary" data-tbopen="'+q.id+'" aria-expanded="'+open+'">'+(open?'とじる':(rs.length?'返事':'')+(rs.length&&ai?'と':'')+(ai?'古典の言葉':'')+'を読む')+'</button>':'<span class="help" style="margin:0">まだだれも応えていない問い。</span>')+
-      (open?(rs.length?'<div class="others">'+rs.map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+(ai?aiBlock(ai):''):'')+'</div>'; }).join("")+'</div>';
+      (open?(rs.length?'<span class="subhead">人の返事</span><div class="others">'+rs.map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+(ai?'<span class="subhead">古典の言葉（AI が選んだ）</span>'+aiBlock(ai):'')+
+        // 読み終えたところに書く口（Fable 12-03 直し3）と、下の「とじる」
+        '<div class="row"><button type="button" class="btn btn-primary" data-tbown="'+q.id+'">この問いで思ったことをノートに残す</button><button type="button" class="btn-link" data-tbopen="'+q.id+'">とじる</button></div>':'')+'</div>'; }).join("")+'</div>';
   if(tbPool().length>shown.length) h+='<button type="button" class="btn btn-secondary reshuffle" data-act="tbShuffle">↻ べつの問いを出す</button>';
-  h+='</section><div class="row"><button type="button" class="btn btn-primary" data-act="tbOwn">読んで思ったことをノートに残す</button></div>';
+  h+='</section><div class="row"><button type="button" class="btn btn-primary" data-tab="feel">自分の「なんで？」を出す</button></div>';
   return h;
 }
-function tbOwnSheet(){
-  openSheet('<div class="prompt"><label for="ownText">読んで、あなたはどう思った？（自分だけ・この端末のノートに残る）</label><textarea class="box" id="ownText" maxlength="160" placeholder="そうかな、と思ったところでもいい"></textarea></div>'+
+// 読んだ問いへの思いは、その問いの1文を添えてノートへ（自分の問いの欄には入れない。人の問いを自分の問いとして出せないように）
+function tbOwnSheet(qid){ const q=S.questions.find(x=>x.id===qid); if(!q) return;
+  openSheet('<p class="quote">'+esc(q.text)+'</p><div class="prompt"><label for="ownText">読んで、あなたはどう思った？（自分だけ・この端末のノートに残る）</label><textarea class="box" id="ownText" maxlength="160" placeholder="そうかな、と思ったところでもいい"></textarea></div>'+
     '<div class="row"><button type="button" class="btn btn-primary" id="saveOwn">ノートに残す</button><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button></div>',"読んで思ったこと");
   $("#saveOwn").onclick=()=>{ const v=$("#ownText").value.trim();
-    if(v){ S.teenNotes.push({id:uid("n"),date:"きょう",ts:Date.now(),feel:"nande",before:0,after:0,q:"みんなの問いを読んで",ans:"",own:v,sent:false,flag:shows(v)}); save(); }
+    if(v){ S.teenNotes.push({id:uid("n"),date:"きょう",ts:Date.now(),feel:"nande",before:0,after:0,q:"みんなの問いを読んで",read:q.text,ans:"",own:v,sent:false,flag:shows(v)}); save(); }
     closeSheet(); render(); toast(v?"ノートに残しました":"とじました"); };
   $("#closeSheet").onclick=()=>{ closeSheet(); render(); };
 }
@@ -1102,17 +1120,19 @@ function adultView(){
   return h+modeLine;
 }
 // 書く前のひと言。AI の視点がある問いでは、書いたあとに読めることだけ伝える（中身は見せない）
-function nudgeLine(ai){ return '<p class="nudge-own"><b>正解は要りません。あなたの毎日から一言。</b>古典の本には書けない、あなたの体験がいちばん届きます。'+(ai?'<span class="help" style="display:block;margin:0">返事を出したあとで、この問いに古典の'+ai.voices.length+'人が何と言っているかを読めます。</span>':'')+'</p>'; }
+function nudgeLine(ai){ return '<p class="nudge-own"><b>正解は要りません。あなたの毎日から一言。</b>古典の本には書けない、あなたの体験がいちばん届きます。'+(ai?'<span class="help" style="display:block;margin:0">あなたの返事が載ると、この問いに並ぶ古典の'+ai.voices.length+'人の言葉より上に出ます。</span>':'')+'</p>'; }
 // 書いたあとのごほうび: 古典の言葉（返事・メモのどちらで終えても）
 function aiAfter(qid){ const ai=aiOf(S.questions.find(x=>x.id===qid)); if(!ai) return '';
-  return '<section class="sec aiafter"><span class="eyebrow">あなたが書いたあとで</span><h3 style="font-size:1.05rem;margin:0">古典の'+ai.voices.length+'人はこう言っています</h3><p class="help" style="margin:0">あなたの返事と、同じところ・ちがうところを探してみて。</p>'+aiBlock(ai)+'</section>'; }
+  // 比べさせない（Fable 12-03 直し2）。並びの事実だけを言う: 中高生の画面では人の返事が上、古典はその下
+  return '<section class="sec aiafter"><span class="eyebrow">あなたの返事が載ったら</span><h3 style="font-size:1.05rem;margin:0">同じ問いに並ぶ、古典の'+ai.voices.length+'人</h3><p class="help" style="margin:0">中高生の画面では、人の返事が上。あなたの返事の下に、この'+ai.voices.length+'人の言葉が並びます。</p>'+aiBlock(ai,{adult:true})+
+    '<div class="row"><button type="button" class="btn btn-primary" data-act="endMore">もう1つ考える</button><button type="button" class="btn btn-secondary" data-act="endDone">きょうはここまで</button></div></section>'; }
 // 大人の終わりの1画面（返事を出した・メモだけ残した）
 function adultEndView(){
   const e=aRun.end; let h='<section class="sec endcard">';
   if(e.kind==="reply"){
     h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.again?'直して出しました。':'返事を出しました。')+'</h2>'+(e.q?'<div class="paper card"><span class="quote">'+esc(e.q)+'</span><span style="white-space:pre-wrap">'+esc(e.text)+'</span></div>':'')+'<p>決まりと AI が確かめて、通ればそのまま載ります（気になるところがあれば、理由が「お知らせ」に出て、直して出せます）。'+(e.hasAsker?'お礼は、問いを書いた人が読んでから絵で届きます（届かないこともあります）。届いたかは「ノート」で分かります。':(NO_THANKS[e.origin]||NO_THANKS.borrowed)+'載ったかは「ノート」で分かります。')+'</p>';
     if(e.st) h+='<div class="stamp-got">'+img(e.st)+'<span>切手（'+ICONS[e.st].name+'）が1枚ふえました。</span></div>';
-    if(e.home) h+='<p class="help" style="margin:0">お礼が届いたか見に来るなら、ホーム画面に置いておくと早い。<button type="button" class="btn-link" data-act="homeHow" style="min-height:36px;padding:2px 4px">置き方を見る</button></p>';
+    if(e.home&&e.hasAsker) h+='<p class="help" style="margin:0">お礼が届いたか見に来るなら、ホーム画面に置いておくと早い。<button type="button" class="btn-link" data-act="homeHow" style="min-height:36px;padding:2px 4px">置き方を見る</button></p>';
   } else {
     h+='<h2 class="stephead" id="endTitle" tabindex="-1">メモを残しました。</h2>'+(e.q?'<p class="quote">'+esc(e.q)+'</p>':'')+'<p>メモは、この端末のブラウザの中だけにあります。残しておきたいなら、コピーしておくと確かです。</p>'+
        '<div class="row"><button type="button" class="btn btn-secondary" data-act="copyMemo">メモをコピー</button><button type="button" class="btn-link" data-think="'+e.qid+'">この問いに返事も書く</button></div>';
@@ -1166,7 +1186,7 @@ function thinkFlow(qid){
   function draw(){
     let h='<p class="quote">'+esc(q.text)+'</p>';
     if(af.step===1){
-      h+=nudgeLine(null)+'<div class="prompt"><label for="m1">最初に思ったこと</label><textarea class="box" id="m1">'+esc(af.first)+'</textarea></div>'+
+      h+='<div class="prompt"><label for="m1">最初に思ったこと</label><textarea class="box" id="m1">'+esc(af.first)+'</textarea></div>'+
          '<div class="prompt"><label for="m2">思い出した、自分の出来事</label><textarea class="box" id="m2">'+esc(af.memory)+'</textarea></div>'+
          '<div class="prompt"><label for="m3">まだ迷うところ・分からないところ</label><textarea class="box" id="m3">'+esc(af.doubt)+'</textarea></div>'+
          '<div class="row"><button type="button" class="btn btn-primary" id="toStep2">届ける言葉を選ぶ</button><button type="button" class="btn btn-secondary" id="memoOnly">メモだけ残す</button><button type="button" class="btn-link" id="closeSheet">やめる</button></div>';
@@ -1305,7 +1325,10 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("button"); if(!t) return;
   if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; tBrowse=null; }
   if(t.dataset.tgenre!=null){ tBrowse.genre=t.dataset.tgenre; tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); return; }
-  if(t.dataset.tbopen){ const id=t.dataset.tbopen, i=tBrowse.open.indexOf(id); if(i<0) tBrowse.open.push(id); else tBrowse.open.splice(i,1); render(); return; }
+  if(t.dataset.tbown){ tbOwnSheet(t.dataset.tbown); return; }
+  // とじたら、その問いの頭へ戻す（下の「とじる」で3画面ぶん上へ飛ばないように）
+  if(t.dataset.tbopen){ const id=t.dataset.tbopen, i=tBrowse.open.indexOf(id); if(i<0) tBrowse.open.push(id); else tBrowse.open.splice(i,1); render();
+    if(i>=0){ const c=document.getElementById("tbq-"+id); if(c&&c.getBoundingClientRect().top<0) c.scrollIntoView({block:"start"}); } return; }
   // 問いを出す側／答える側の行き来。書きかけの流れは消さずに、戻ったらそこから
   if(t.dataset.role){ const r=t.dataset.role; if(S.entry===r) return; if(S.entry==="teen"&&S.teenTab==="feel") grabTeen(); S.entry=r;
     if(r==="adult") S.adultTab=S.adultTab||"today";
@@ -1382,10 +1405,9 @@ document.addEventListener("click",e=>{
   if(act==="postnow"||act==="dosend"){ grabTeen(); doPost(act==="dosend"); }
   if(act==="fixq"){ grabTeen(); s.sending=true; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="unfix"){ grabTeen(); s.sending=false; s.warn=""; save(); render(); window.scrollTo(0,0); }
-  if(act==="tbrowse"){ tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
+  if(act==="tbrowse"){ teenEnd=null; tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
   if(act==="tbClose"){ tBrowse=null; render(); window.scrollTo(0,0); }
   if(act==="tbShuffle"){ tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
-  if(act==="tbOwn"){ tbOwnSheet(); }
   if(act==="toggleOthers"){ openOthers=!openOthers; render(); }
   if(act==="toTeen"){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); save(); render(); window.scrollTo(0,0); }
   if(act==="landgo"){ S.tf.land=false; save(); render(); window.scrollTo(0,0); }
