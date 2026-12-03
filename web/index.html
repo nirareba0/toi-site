@@ -233,7 +233,7 @@ textarea.box{min-height:88px;line-height:1.7}
 .nudge-own{margin:0;padding:10px 12px;border-radius:12px;background:var(--white);border:1px dashed var(--border);font-size:.92rem;line-height:1.6}
 .tbq{display:flex;flex-direction:column;gap:8px}
 .tbq>.btn{align-self:flex-start}
-.aiafter{gap:8px}
+.aiafter{gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
 @media (prefers-reduced-motion: reduce){.tick i{animation:none;transform:scaleX(1);opacity:.35}}
 .others{display:flex;flex-direction:column;gap:8px}
 .other{background:var(--pale);border-radius:12px;padding:10px 12px;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1102,10 +1102,10 @@ function adultView(){
   return h+modeLine;
 }
 // 書く前のひと言。AI の視点がある問いでは、書いたあとに読めることだけ伝える（中身は見せない）
-function nudgeLine(ai){ return '<p class="nudge-own"><b>正解は要りません。あなたの毎日から一言。</b>古典の本には書けない、あなたの体験がいちばん届きます。'+(ai?'<span class="help" style="display:block;margin:0">書いたあとで、この問いに古典の'+ai.voices.length+'人が何と言っているかを読めます。</span>':'')+'</p>'; }
+function nudgeLine(ai){ return '<p class="nudge-own"><b>正解は要りません。あなたの毎日から一言。</b>古典の本には書けない、あなたの体験がいちばん届きます。'+(ai?'<span class="help" style="display:block;margin:0">返事を出したあとで、この問いに古典の'+ai.voices.length+'人が何と言っているかを読めます。</span>':'')+'</p>'; }
 // 書いたあとのごほうび: 古典の言葉（返事・メモのどちらで終えても）
-function aiAfter(qid,kind){ const ai=aiOf(S.questions.find(x=>x.id===qid)); if(!ai) return '';
-  return '<section class="sec aiafter"><span class="eyebrow">あなたが書いたあとで</span><h3 style="font-size:1.05rem;margin:0">古典の'+ai.voices.length+'人はこう言っています</h3><p class="help" style="margin:0">あなたの'+(kind==="memo"?'メモ':'返事')+'と、同じところ・ちがうところを探してみて。</p>'+aiBlock(ai)+'</section>'; }
+function aiAfter(qid){ const ai=aiOf(S.questions.find(x=>x.id===qid)); if(!ai) return '';
+  return '<section class="sec aiafter"><span class="eyebrow">あなたが書いたあとで</span><h3 style="font-size:1.05rem;margin:0">古典の'+ai.voices.length+'人はこう言っています</h3><p class="help" style="margin:0">あなたの返事と、同じところ・ちがうところを探してみて。</p>'+aiBlock(ai)+'</section>'; }
 // 大人の終わりの1画面（返事を出した・メモだけ残した）
 function adultEndView(){
   const e=aRun.end; let h='<section class="sec endcard">';
@@ -1118,8 +1118,9 @@ function adultEndView(){
        '<div class="row"><button type="button" class="btn btn-secondary" data-act="copyMemo">メモをコピー</button><button type="button" class="btn-link" data-think="'+e.qid+'">この問いに返事も書く</button></div>';
     if(e.st) h+='<div class="stamp-got">'+img(e.st)+'<span>切手（'+ICONS[e.st].name+'）が1枚ふえました。</span></div>';
   }
-  if(e.qid) h+=aiAfter(e.qid,e.kind);
   h+='<div class="row"><button type="button" class="btn btn-primary" data-act="endMore">もう1つ考える</button><button type="button" class="btn btn-secondary" data-act="endDone">きょうはここまで</button></div>';
+  // 古典の言葉は返事を出したあとだけ（メモだけのあとに見せると、読んでから「この問いに返事も書く」へ進めて、書く前に読むのと同じになる）。ボタンの下に置く（長いので）
+  if(e.kind==="reply"&&e.qid) h+=aiAfter(e.qid);
   // タイプを聞く札はボタンの下に（ボタンがナビに隠れないように）
   if(e.kind==="reply"&&!S.adultType&&(!S.typeAsked||S.typeAsked===e.id)){ if(!S.typeAsked){ e.id=e.id||Date.now(); S.typeAsked=e.id; save(); } } else e.noType=true;
   if(e.kind==="reply"&&!e.noType&&!S.adultType) h+='<div class="card"><h3 style="font-size:1rem">ひとつだけ: あなたに近いのは？（選ばなくても使えます）</h3>'+Object.entries(ADULT_TYPES).map(([k,v])=>'<button type="button" class="choice" data-atype="'+k+'"><div><b>'+v.name+'</b><span>'+v.lead+'</span></div></button>').join("")+'</div>';
@@ -1381,7 +1382,6 @@ document.addEventListener("click",e=>{
   if(act==="postnow"||act==="dosend"){ grabTeen(); doPost(act==="dosend"); }
   if(act==="fixq"){ grabTeen(); s.sending=true; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="unfix"){ grabTeen(); s.sending=false; s.warn=""; save(); render(); window.scrollTo(0,0); }
-  if(act==="readall"){ openReading(null,null); }
   if(act==="tbrowse"){ tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
   if(act==="tbClose"){ tBrowse=null; render(); window.scrollTo(0,0); }
   if(act==="tbShuffle"){ tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
