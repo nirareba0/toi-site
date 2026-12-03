@@ -234,22 +234,23 @@ textarea.box{min-height:88px;line-height:1.7}
 .others{display:flex;flex-direction:column;gap:8px}
 .other{background:var(--pale);border-radius:12px;padding:10px 12px;font-size:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .other b{display:block;font-size:.78rem;color:var(--blue);font-family:var(--heading)}
-/* AI の視点（3人が食い違う。左の色で人を分ける） */
+/* AI の視点（12-03 棚の作り: 古典の言葉が主役。人ごとに左の色を決める） */
 .aiv-box{display:flex;flex-direction:column;gap:8px;margin-top:6px}
-.aiv-top{margin:0;font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
-.aiv-top b{color:var(--body);font-family:var(--heading);margin-right:4px}
-.aiv{background:var(--white);border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:12px;padding:10px 12px;font-size:.9rem;overflow-wrap:anywhere}
-.aiv:nth-of-type(3n+2){border-left-color:#e0855f}
-.aiv:nth-of-type(3n+3){border-left-color:#3a9a6b}
-.aiv-who{display:inline-block;font-size:.75rem;font-family:var(--heading);color:var(--blue);background:var(--tag);border-radius:999px;padding:1px 8px}
-.aiv-hl{display:block;font-size:1rem;line-height:1.45;margin:6px 0 2px}
+.aiv-top{margin:0;font-size:.85rem;overflow-wrap:anywhere}
+.aiv-top b{font-family:var(--heading);margin-right:6px;color:var(--muted);font-size:.78rem}
+.aiv{--c:var(--blue);background:var(--white);border:1px solid var(--border);border-left:4px solid var(--c);border-radius:12px;padding:10px 12px;font-size:.9rem;overflow-wrap:anywhere}
+.aiv-who{display:inline-block;font-size:.78rem;font-family:var(--heading);color:var(--white);background:var(--c);border-radius:999px;padding:1px 10px}
 .aiv p{margin:4px 0}
-.aiv .aiv-ask{color:var(--muted)}
-.aiv details{font-size:.82rem;color:var(--muted);margin-top:4px}
+.aiv .aiv-q{font-size:1.02rem;line-height:1.6;margin:8px 0 2px;font-family:var(--heading)}
+.aiv .aiv-plain{font-size:.88rem;line-height:1.55}
+.aiv-label{display:inline-block;font-size:.7rem;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:0 4px;margin-right:6px;vertical-align:1px}
+.aiv cite{display:block;font-style:normal;font-size:.75rem;color:var(--muted);margin-top:2px}
+.aiv .aiv-scene{font-size:.8rem;color:var(--muted)}
+.aiv .aiv-ask{margin-top:8px;padding-top:6px;border-top:1px dashed var(--border)}
+.aiv details{font-size:.8rem;color:var(--muted);margin-top:2px}
 .aiv summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
-.aiv blockquote{margin:4px 0}
-.aiv cite{display:block;font-style:normal;font-size:.75rem;margin-top:2px}
-.aiv-note{margin:0;font-size:.75rem;color:var(--muted)}
+.aiv blockquote{margin:2px 0 4px}
+.aiv-note{margin:0;font-size:.78rem;color:var(--muted)}
 .memoline{display:flex;gap:8px;align-items:flex-start;background:var(--white);border:1px solid var(--border-light);border-radius:10px;padding:8px 10px;font-size:.88rem}
 .memoline span{flex:1;min-width:0;overflow-wrap:anywhere}
 .memoline button{flex:none;min-height:36px}
@@ -504,15 +505,22 @@ async function refresh(){
 // ---- AI の視点（12-02 本人の決め A: 返事の無い問いに、最初から並べて出す）----
 // 中身は data/perspectives.json（問いの id ごと。作るのは運営の PC の scripts/ai-perspectives/export.mjs）。
 // 人の返事（q.replies）には混ぜない（お礼・知らせ・「返事 N人」の数が動くため）。読めなくても、画面は前のまま
+// 12-03 本人の決め A で形を変えた（v:2）。言葉は本の訳文どおり（棚で別の系統の AI が前後と話者を確かめた）。AI が書くのは、わかれ目・訳・言い換え・問い返しだけ。v:2 でない JSON は読まない
 const PV={items:{}};
-async function loadAI(){ try{ const r=await fetch("data/perspectives.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.items&&typeof j.items==="object"){ PV.items=j.items; return true; } }catch(e){} return false; }
+async function loadAI(){ try{ const r=await fetch("data/perspectives.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.v===2&&j.items&&typeof j.items==="object"){ PV.items=j.items; return true; } }catch(e){} return false; }
 const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.voices.length?v:null; };
+// 人ごとの色（問いが変わっても同じ人は同じ色）
+const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585",nietzsche:"#3a5bab",socrates:"#2f8a5c",christ:"#8c4f80",miki:"#55803a",kenji:"#c1622f",marcus:"#5f6670"};
 function aiBlock(v){
-  return '<div class="aiv-box"><p class="aiv-top"><b>AI の視点</b>'+(v.axis?'わかれ目: '+esc(v.axis):'')+'</p>'+
-    v.voices.map(x=>'<div class="aiv"><span class="aiv-who">'+esc(x.name)+'</span><b class="aiv-hl">'+esc(x.headline)+'</b><p>'+esc(x.answer)+'</p>'+
-      (x.ask_back?'<p class="aiv-ask">→ '+esc(x.ask_back)+'</p>':'')+
-      ((x.quotes||[]).length?'<details><summary>原典の言葉</summary>'+x.quotes.map(c=>'<blockquote class="quote">'+esc(c.text)+'<cite>'+esc(c.ref)+'</cite></blockquote>').join("")+'</details>':'')+'</div>').join("")+
-    '<p class="aiv-note">AI が、古典の言葉（著作権の切れたもの）をもとに書いた見方です。本人が言ったことではありません。「原典の言葉」は原典どおり。</p></div>'; }
+  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。言葉は本の訳文どおり。<b>訳・言い換え・問い返しは AI</b> が書いたものです。</p>'+
+    (v.axis?'<p class="aiv-top"><b>わかれ目</b>'+esc(v.axis)+'</p>':'')+
+    v.voices.map(x=>{ const en=x.plain_label==="AI の訳";
+      return '<div class="aiv" style="--c:'+(AIC[x.key]||"var(--blue)")+'"><span class="aiv-who">'+esc(x.name)+'</span>'+
+        (en&&x.plain ? '<p class="aiv-q">「'+esc(x.plain)+'」</p><p class="aiv-plain"><span class="aiv-label">AI の訳</span></p><details><summary>英語の本の言葉</summary><blockquote lang="en">'+esc(x.text)+'</blockquote></details>'
+          : '<p class="aiv-q">「'+esc(x.text)+'」</p>'+(x.plain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':''))+
+        '<cite>'+esc(x.ref)+'</cite>'+
+        (x.scene?'<p class="aiv-scene">'+esc(x.scene)+'</p>':'')+
+        (x.ask_back?'<p class="aiv-ask"><span class="aiv-label">AI の問い返し</span>'+esc(x.ask_back)+'</p>':'')+'</div>'; }).join("")+'</div>'; }
 const offlineMsg=()=>SV.error?'<p class="warn" role="status">いま、問いを読みこめません（'+(SV.error==="no_config"?'つなぐ設定がありません':'つながりませんでした')+'）。少しあとで開き直してください。</p>':'';
 
 // 入口の指定（?e=teen&feel=nande&src=… 。#teen・#teen-nande・#adult-b・#staff でも入れる）
@@ -1047,7 +1055,7 @@ function adultView(){
   // 応える側では、AI の視点も人の考えと同じく「先に読む」で畳む（書く前に寄らないように・12-02【仮】）
   const ai=aiOf(q);
   if(others.length) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'ほかの人の考えを閉じる':'ほかの人の考えを先に読む（'+others.length+'人'+(ai?'・AI の視点':'')+'）')+'</button>'+(openOthers?'<div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div>'+(ai?aiBlock(ai):''):'')+'<p class="help">先に読んでも、読まずに考えてもいい。ちがう考えが並ぶほど、問いを出した人が自分で選べます。</p></div>';
-  else if(ai) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'AI の視点を閉じる':'AI の視点を先に読む（'+ai.voices.length+'人）')+'</button>'+(openOthers?aiBlock(ai):'')+'<p class="help">人の返事はまだありません。最初の1人になれます。AI の視点は、先に読んでも、読まずに考えてもいい。</p></div>';
+  else if(ai) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'AI の視点を閉じる':'AI の視点を先に読む（古典の言葉 '+ai.voices.length+'つ）')+'</button>'+(openOthers?aiBlock(ai):'')+'<p class="help">人の返事はまだありません。最初の1人になれます。AI の視点は、先に読んでも、読まずに考えてもいい。</p></div>';
   else h+='<p class="help">まだだれも考えていない問いです。最初の1人になれます。</p>';
   h+='</section>';
   h+='<p class="help">1つの問いに返事は1回だけ。名前は出ません。問いを出した人と個別にやり取りすることはありません。'+(q.hasAsker?'お礼は、問いを書いた人が返事を読んでから絵で届きます。':(NO_THANKS[q.origin]||NO_THANKS.borrowed))+(S.adultType?' <button type="button" class="btn-link" data-act="retype">タイプを変える</button>':'')+'</p>';
