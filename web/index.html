@@ -246,6 +246,8 @@ textarea.box{min-height:88px;line-height:1.7}
 .aiv-label{display:inline-block;font-size:.7rem;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:0 4px;margin-right:6px;vertical-align:1px}
 .aiv cite{display:block;font-style:normal;font-size:.75rem;color:var(--muted);margin-top:2px}
 .aiv .aiv-scene{font-size:.8rem;color:var(--muted)}
+.aiv .aiv-ans{margin:8px 0 6px;padding:8px 10px;background:var(--tag);border-radius:8px;line-height:1.6}
+.aiv .aiv-ans .aiv-label{display:block;width:max-content;margin:0 0 4px}
 .aiv .aiv-ask{margin-top:8px;padding-top:6px;border-top:1px dashed var(--border)}
 .aiv details{font-size:.8rem;color:var(--muted);margin-top:2px}
 .aiv summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
@@ -512,12 +514,13 @@ const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.
 // 人ごとの色（問いが変わっても同じ人は同じ色）
 const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585",nietzsche:"#3a5bab",socrates:"#2f8a5c",christ:"#8c4f80",miki:"#55803a",kenji:"#c1622f",marcus:"#5f6670"};
 function aiBlock(v){
-  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。言葉は本の訳文どおり。<b>訳・言い換え・問い返しは AI</b> が書いたものです。</p>'+
+  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。言葉は本の訳文どおり。<b>訳・言い換え・応え・問い返しは AI</b> が書いたものです。</p>'+
     (v.axis?'<p class="aiv-top"><b>わかれ目</b>'+esc(v.axis)+'</p>':'')+
     v.voices.map(x=>{ const en=x.plain_label==="AI の訳";
       return '<div class="aiv" style="--c:'+(AIC[x.key]||"var(--blue)")+'"><span class="aiv-who">'+esc(x.name)+'</span>'+
         (en&&x.plain ? '<p class="aiv-q">「'+esc(x.plain)+'」</p><p class="aiv-plain"><span class="aiv-label">AI の訳</span></p><details><summary>英語の本の言葉</summary><blockquote lang="en">'+esc(x.text)+'</blockquote></details>'
           : '<p class="aiv-q">「'+esc(x.text)+'」</p>'+(x.plain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':''))+
+        (x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
         '<cite>'+esc(x.ref)+'</cite>'+
         (x.scene?'<p class="aiv-scene">'+esc(x.scene)+'</p>':'')+
         (x.ask_back?'<p class="aiv-ask"><span class="aiv-label">AI の問い返し</span>'+esc(x.ask_back)+'</p>':'')+'</div>'; }).join("")+'</div>'; }
