@@ -206,7 +206,7 @@ body.watching{padding-bottom:0}
 .wbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden;background:var(--white);border:1px solid var(--border);border-radius:var(--r-sheet);padding:20px;box-shadow:var(--shadow-sm)}
 .whead{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.wfeel{width:120px;height:auto}.watch:focus-visible{outline-offset:3px;border-radius:var(--r-card)}
 .wq{font-size:var(--fs-24);line-height:1.45;overflow-wrap:anywhere;text-wrap:wrap}
-.wq.long{font-size:var(--fs-20)}
+.wq.long{font-size:var(--fs-20)}.wcard.tight .wbody{justify-content:flex-start}.wcard.tight .wpeek{display:none}.wq.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 .wpeek .wtxt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .wact{display:flex;gap:10px;flex-wrap:wrap}
 .wact .btn{flex:1 1 140px}
@@ -984,8 +984,17 @@ function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id==
   return h+'</div>'; }
 function watchSee(){ if(!tWatch) return; const id=tWatch.ids[tWatch.i], q=id&&S.questions.find(x=>x.id===id); if(q&&!tWatch.tr.includes(id)){ tWatch.tr.push(id); trk("question",q.id,q.theme,false); } }
 function watchSize(){ const el=$("#watch"); if(!el||!tWatch) return null; const nav=$("#bnav"), nh=nav&&!nav.hidden?nav.getBoundingClientRect().height:0;
-  el.style.height=Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-nh))+"px"; el.scrollTop=tWatch.i*el.clientHeight; return el; }
+  el.style.height=Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-nh))+"px"; watchFit(el); el.scrollTop=tWatch.i*el.clientHeight; return el; }
+// 長い問いで1枚に収まらないとき: 返事の出だしをたたむ → まだ足りなければ問いを行数で切って「…」にする（黙って切らない）。切ったら、ぜんぶ読める行き先を必ず置く
+function watchFit(el){ el.querySelectorAll(".wcard:not(.wend)").forEach(c=>{ const b=c.querySelector(".wbody"), q=c.querySelector(".wq"), act=c.querySelector(".wact"); if(!b||!q) return;
+  c.classList.remove("tight"); q.classList.remove("clamp"); q.style.webkitLineClamp=""; const added=act&&act.querySelector("[data-wfull]"); if(added) added.remove();
+  const over=()=>b.scrollHeight>b.clientHeight+1; if(!over()) return; c.classList.add("tight"); if(!over()) return;
+  if(act&&!act.querySelector("[data-next]")) act.insertAdjacentHTML("afterbegin",'<button type="button" class="btn btn-secondary" data-wfull="1" data-next="'+c.dataset.wid+'" data-nkind="teen" data-nfrom="watch">ぜんぶ読む</button>');
+  const lh=parseFloat(getComputedStyle(q).lineHeight)||29; let n=Math.max(2,Math.round(q.getBoundingClientRect().height/lh)); q.classList.add("clamp");
+  while(n>2){ n--; q.style.webkitLineClamp=String(n); if(!over()) break; } }); }
+function watchRefit(){ const e=$("#watch"); if(e&&tWatch) watchFit(e); }
 function watchMount(){ window.scrollTo(0,0); const el=watchSize(); if(!el) return; watchSee();
+  el.querySelectorAll("img").forEach(im=>{ if(!im.complete) im.addEventListener("load",watchRefit,{once:true}); }); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(watchRefit);
   el.addEventListener("scroll",()=>{ clearTimeout(watchT); watchT=setTimeout(()=>{ if(!tWatch) return; const i=Math.round(el.scrollTop/el.clientHeight); if(i!==tWatch.i){ tWatch.i=i; watchSee(); } },120); },{passive:true}); }
 window.addEventListener("resize",()=>{ if(tWatch&&$("#watch")) watchSize(); });
 const tbCards=()=>S.questions.filter(q=>q.status==="live"&&!q.mine);
