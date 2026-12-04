@@ -52,6 +52,7 @@
   --r-tag:4px;--r-ctl:12px;--r-card:16px;--r-sheet:20px;--r-pill:999px;
 }
 *{box-sizing:border-box}
+html{scroll-padding:72px 0 calc(var(--nav-h) + 24px)}
 body{background:var(--ground);color:var(--body);font-family:var(--text);font-size:15px;line-height:1.7;
   padding-block:0 calc(var(--nav-h) + 28px + env(safe-area-inset-bottom,0px))}
 body.flow{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
@@ -64,11 +65,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
 
 .head{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--white);border-bottom:1px solid var(--border);
-  padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+  padding:7px max(16px,env(safe-area-inset-right,0px)) 7px max(16px,env(safe-area-inset-left,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:11;background:var(--white)}
 .head-in{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:8px}
 .head img{width:38px;height:auto}
-.head h1{font-size:var(--fs-17)}
+.head h1{font-size:var(--fs-17);white-space:nowrap}
 .tag-proto{font-size:var(--fs-12);font-weight:700;background:var(--yellow);color:var(--body);border-radius:var(--r-pill);padding:2px 10px}
 .who-tag{margin-left:auto;font-size:var(--fs-12);font-weight:700;color:var(--ink-2,#4a5870);background:#eef2f8;border-radius:var(--r-pill);padding:.2rem .6rem}
 .who-tag:empty{display:none}
@@ -76,8 +77,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
    上に「問いを出す｜答える」の切り替え（3つの形から本人が a を選んだ・同日） */
 #roleSlot{display:contents}
 .role-seg{margin-left:auto;display:flex;background:#eef2f8;border-radius:var(--r-pill);padding:3px;gap:2px}
-.role-seg button{border:0;background:none;border-radius:var(--r-pill);font-family:var(--heading);font-weight:700;font-size:var(--fs-13);padding:0 12px;min-height:38px;color:var(--muted)}
+.role-seg button{border:0;background:none;border-radius:var(--r-pill);font-family:var(--heading);font-weight:700;font-size:var(--fs-13);padding:0 12px;min-height:44px;color:var(--muted);white-space:nowrap}
 .role-seg button[aria-pressed="true"]{background:var(--white);color:var(--blue);box-shadow:0 1px 3px rgba(32,48,71,.15)}
+@media (max-width:350px){.head h1{font-size:var(--fs-15)}.head img{width:30px}.head-in{gap:6px}.role-seg button{padding:0 6px}}
 /* 気持ちごとの入口（?feel=iraira など。カードの QR から来る）。1枚目にカードと同じ色・同じ問いかけの札（札と帯から本人が札を選んだ・同日） */
 .feel-land{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;background:var(--fc);border-radius:var(--r-sheet);padding:28px 18px 22px;margin-top:4px}
 .feel-land img{width:150px;height:120px}
@@ -88,7 +90,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .lead-in{font-size:var(--fs-15);color:var(--muted);margin-top:-8px}
 .head .home{margin-left:auto;border:1px solid var(--border);background:var(--white);border-radius:var(--r-pill);font-size:var(--fs-13);font-weight:700;padding:4px 14px;min-height:44px;color:var(--muted)}
 
-.notice{font-size:var(--fs-12);color:var(--muted);background:var(--white);border:1px dashed var(--border);border-radius:var(--r-ctl);padding:8px 12px}
+.notice{font-size:var(--fs-13);color:var(--muted)}
 .eyebrow{font-size:var(--fs-12);font-weight:700;letter-spacing:.12em;color:var(--blue)}
 .sec{display:flex;flex-direction:column;gap:10px}
 .sec>h2{font-size:var(--fs-17)}
@@ -100,12 +102,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .btn-primary{background:var(--blue);color:var(--white);box-shadow:0 2px 6px rgba(36,79,199,.25)}
 .btn-primary:hover{background:var(--blue-hover)}
 .btn-secondary{background:var(--white);color:var(--body);border-color:var(--border)}
-.btn-secondary:hover{background:var(--pale);border-color:var(--blue)}
-.btn-link{background:none;border:0;color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:4px;padding:10px 4px;min-height:44px}
+@media (hover:hover){.btn-secondary:hover{background:var(--pale);border-color:var(--blue)}}
+.btn-link{background:none;border:0;color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:4px;padding:10px 4px;margin-inline:-4px;min-height:44px;font-size:var(--fs-14)}
 .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 .btn-block{width:100%}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row.end{justify-content:space-between}
+.endcard .row>.btn:only-child,.tbq .row>.btn:only-child{width:100%}
+.h3{font-size:var(--fs-17);margin:0}
 
 .card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:18px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:10px;min-width:0}
 .paper{background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);box-shadow:var(--shadow-paper)}
@@ -116,8 +120,13 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill.new{background:var(--yellow);color:var(--body)}
 .pill.tag{background:var(--tag);color:var(--muted);font-weight:600}
 .quote{border-left:3px solid var(--border);padding:2px 0 2px 12px;color:var(--muted);font-size:var(--fs-14);overflow-wrap:anywhere}
-details.why{font-size:var(--fs-13);color:var(--muted);background:var(--pale);border-radius:var(--r-ctl);padding:8px 12px}
-details.why summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:28px}
+details.why{font-size:var(--fs-13);color:var(--muted);background:var(--pale);border-radius:var(--r-ctl);padding:0 12px}
+details.why[open]{padding-bottom:10px}
+/* 開く・閉じるの印は1つの型（▸・太字・44px の帯）にそろえる（12-04） */
+details.why summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:44px;display:flex;align-items:center;list-style:none}
+details.why summary::-webkit-details-marker{display:none}
+details.why summary::before{content:"▸";margin-right:6px;transition:transform .15s}
+details.why[open]>summary::before{transform:rotate(90deg)}
 
 .doors{display:flex;flex-direction:column;gap:12px}
 .door{display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;background:var(--white);border:1px solid var(--border);border-radius:var(--r-sheet);padding:18px;box-shadow:var(--shadow-paper)}
@@ -140,7 +149,7 @@ details.why summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:
 .steps i{flex:1;height:6px;border-radius:var(--r-pill);background:var(--border-light)}
 .steps i.on{background:var(--blue)}
 .steps span{font-size:var(--fs-12);color:var(--muted);white-space:nowrap}
-.quit{border:0;background:none;color:var(--muted);font-size:var(--fs-14);font-weight:700;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+.quit{border:0;background:none;color:var(--muted);font-size:var(--fs-14);font-weight:700;min-height:44px;min-width:44px;padding:0 4px;margin-right:-4px;text-decoration:underline;text-underline-offset:3px}
 .stephead{font-size:var(--fs-20)}
 .mini-feel{width:44px;height:35px;vertical-align:-9px;margin-right:8px}
 .feels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -158,14 +167,15 @@ details.why summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:
 .scale button[aria-pressed="true"]{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset;color:var(--blue);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip-btn{background:var(--white);border:1px solid var(--border);border-radius:var(--r-pill);padding:6px 14px;font-size:var(--fs-14);font-weight:600;min-height:44px;text-align:left}
-.chip-btn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--white)}
+.chip-btn[aria-pressed="true"]{background:var(--white);border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset;color:var(--blue)}
 .builder{background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:14px;font-family:var(--heading);font-weight:700;font-size:var(--fs-17);line-height:2.4}
-.builder input{font:inherit;font-size:var(--fs-16);width:7em;min-width:6.5em;max-width:100%;border:0;border-bottom:2px solid var(--blue);background:var(--pale);border-radius:var(--r-tag) var(--r-tag) 0 0;padding:2px 6px;color:var(--body);min-height:40px}
+.builder input{font:inherit;font-size:var(--fs-16);width:7em;min-width:6.5em;max-width:100%;border:0;border-bottom:2px solid var(--blue);background:var(--pale);border-radius:var(--r-tag) var(--r-tag) 0 0;padding:2px 6px;color:var(--body);min-height:44px}
 .bigq{font-family:var(--heading);font-weight:700;font-size:var(--fs-20);line-height:1.6;background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:16px;overflow-wrap:anywhere}
 textarea.box,input.field{width:100%;font:inherit;font-size:var(--fs-16);padding:10px 12px;border-radius:var(--r-ctl);border:1px solid var(--border);background:var(--white);color:var(--body);min-height:44px;resize:vertical}
 textarea.box{min-height:88px;line-height:1.7}
+textarea.box:focus-visible,input.field:focus-visible,select:focus-visible{outline:0;border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
 .prompt{display:flex;flex-direction:column;gap:6px}
-.prompt label{font-family:var(--heading);font-weight:700;font-size:var(--fs-15)}
+.prompt label{font-family:var(--heading);font-weight:700;font-size:var(--fs-14)}
 .result{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px 0}
 .result .side{display:flex;flex-direction:column;align-items:center;gap:0}
 .result img{width:84px;height:68px}
@@ -184,13 +194,13 @@ textarea.box{min-height:88px;line-height:1.7}
 .choice img{width:40px;height:40px;flex:none}
 .choice b{font-family:var(--heading);display:block}
 .choice span{font-size:var(--fs-13);color:var(--muted)}
-.choice .tq{display:block;font-family:var(--heading);font-weight:700;font-size:var(--fs-17);color:var(--body);line-height:1.5;margin:4px 0 2px}
+.choice .tq{display:block;font-family:var(--heading);font-weight:700;font-size:var(--fs-16);color:var(--body);line-height:1.5;margin:4px 0 2px}
 /* 見出しと問いの1文を同じ字にしない: 見出しは小さい青い札の字（「次に読むなら」と同じ）、問いの1文を主役に（12-04 本人） */
 .choice.teaser b{font-family:inherit;font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;color:var(--blue)}
-.nextq{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;background:var(--white);border:1.5px solid var(--blue);border-radius:var(--r-card);padding:14px 16px}
-.nextq:hover{background:var(--pale)}
+.nextq{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:14px 16px;box-shadow:var(--shadow-sm);margin-top:10px}
+@media (hover:hover){.nextq:hover{border-color:var(--blue)}}
 .nextq .why{font-size:var(--fs-13);color:var(--muted)}
-.nextq .t{font-family:var(--heading);font-weight:700;font-size:var(--fs-17);line-height:1.5;color:var(--body)}
+.nextq .t{font-family:var(--heading);font-weight:700;font-size:var(--fs-16);line-height:1.5;color:var(--body)}
 .nextq .go{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:var(--fs-13);color:var(--muted);margin-top:2px}
 .nextq .go b{font-family:var(--heading);color:var(--blue);font-size:var(--fs-15);white-space:nowrap}
 .noted{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
@@ -203,7 +213,7 @@ textarea.box{min-height:88px;line-height:1.7}
 .aiv-fold>summary .open{align-self:flex-start;font-family:var(--heading);font-weight:700;color:var(--blue);font-size:var(--fs-15)}
 .aiv-fold>summary .open::before{content:"▸ "}
 .aiv-fold[open]>summary .open::before{content:"▾ "}
-.aiv-fold>.aiv-box{padding:0 10px 10px}
+.aiv-fold>.aiv-box{padding:0 14px 12px}
 
 .envelopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .env{background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);box-shadow:var(--shadow-sm);padding:12px;text-align:left;display:flex;flex-direction:column;gap:4px;position:relative}
@@ -229,7 +239,7 @@ textarea.box{min-height:88px;line-height:1.7}
 .qnav2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .qnav2 .btn{padding:10px 8px;white-space:nowrap}
 .qmore{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 8px}
-.qmore .btn-link{min-height:40px;padding:6px 2px;font-size:var(--fs-14)}
+.qmore .btn-link{font-size:var(--fs-14)}
 .nudge{font-family:var(--heading);font-weight:700;color:var(--blue)}
 .homecard{background:var(--white);border:1.5px solid var(--blue);border-radius:var(--r-card);padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px}
 .homecard b{font-family:var(--heading)}
@@ -252,46 +262,48 @@ textarea.box{min-height:88px;line-height:1.7}
 .post2 .btn img{width:26px;height:26px}
 .postpick h2{font-size:var(--fs-17)}
 /* 応える側の今日の問い: ジャンルとランダム（12-02） */
-.genres .chip-btn{min-height:40px;padding:4px 12px;font-size:var(--fs-14)}
+.genres .chip-btn{padding:4px 12px}
 .reshuffle{align-self:center;min-width:220px}
-.nudge-own{margin:0;padding:10px 12px;border-radius:var(--r-ctl);background:var(--white);border:1px dashed var(--border);font-size:var(--fs-15);line-height:1.6}
+.nudge-own{margin:0;padding:10px 12px;border-radius:var(--r-ctl);background:var(--white);border:1px solid var(--border);font-size:var(--fs-15);line-height:1.6}
 .tbq{display:flex;flex-direction:column;gap:8px}
 .tbq>.btn{align-self:flex-start}
 .aiafter{gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
 @media (prefers-reduced-motion: reduce){.tick i{animation:none;transform:scaleX(1);opacity:.35}}
 .others{display:flex;flex-direction:column;gap:8px}
-.other{background:var(--pale);border-radius:var(--r-ctl);padding:10px 12px;font-size:var(--fs-14);white-space:pre-wrap;overflow-wrap:anywhere}
+.other,.mine{font-family:var(--heading);font-size:var(--fs-16);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.other{background:var(--pale);border-radius:var(--r-ctl);padding:10px 12px}
 /* みんなの問いでは、人の返事を古典の言葉と同じ大きさに（Fable 12-03 直し1） */
-.tbq .other{font-size:var(--fs-16);line-height:1.6;font-family:var(--heading)}
+.tbq .others{margin-bottom:4px}
 .subhead{display:block;font-size:var(--fs-12);font-family:var(--heading);color:var(--muted);margin:6px 0 -2px}
 .other b{display:block;font-size:var(--fs-12);color:var(--blue);font-family:var(--heading)}
 /* AI の視点（12-03 棚の作り: 古典の言葉が主役。人ごとに左の色を決める） */
 .aiv-box{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .aiv-top{margin:0;font-size:var(--fs-14);overflow-wrap:anywhere}
 .aiv-top b{font-family:var(--heading);margin-right:6px;color:var(--muted);font-size:var(--fs-12)}
-.aiv{--c:var(--blue);background:var(--white);border:1px solid var(--border);border-left:4px solid var(--c);border-radius:var(--r-ctl);padding:10px 12px;font-size:var(--fs-14);overflow-wrap:anywhere}
-.aiv-who{display:inline-block;font-size:var(--fs-12);font-family:var(--heading);color:var(--white);background:var(--c);border-radius:var(--r-pill);padding:1px 10px}
+.aiv{--c:var(--blue);border-left:4px solid var(--c);padding:2px 0 2px 12px;font-size:var(--fs-14);overflow-wrap:anywhere}
+.aiv+.aiv{margin-top:10px}
+.aiv-who{display:inline-block;font-size:var(--fs-12);font-family:var(--heading);font-weight:700;color:var(--body);background:var(--tag);border-radius:var(--r-pill);padding:1px 10px}
 .aiv p{margin:4px 0}
 .aiv .aiv-q{font-size:var(--fs-16);line-height:1.6;margin:8px 0 2px;font-family:var(--heading)}
 .aiv .aiv-plain{font-size:var(--fs-14);line-height:1.55}
-.aiv-label{display:inline-block;font-size:var(--fs-12);color:var(--muted);border:1px solid var(--border);border-radius:var(--r-tag);padding:0 4px;margin-right:6px;vertical-align:1px}
+.aiv-label{display:inline-block;font-size:var(--fs-12);font-weight:700;color:var(--muted);border:1px solid var(--border);border-radius:var(--r-pill);padding:0 8px;margin-right:6px;vertical-align:1px}
 .aiv cite{display:block;font-style:normal;font-size:var(--fs-12);color:var(--muted);margin-top:2px}
 .aiv .aiv-scene{font-size:var(--fs-13);color:var(--muted)}
-.aiv .aiv-ans{margin:8px 0 6px;padding:8px 10px;background:var(--white);border:1px dashed var(--border);border-radius:var(--r-ctl);line-height:1.6}
+.aiv .aiv-ans{margin:8px 0 6px;padding:8px 10px;background:var(--ground);border-radius:var(--r-ctl);line-height:1.6}
 .aiv .aiv-ans .aiv-label{display:block;width:max-content;margin:0 0 4px}
-.aiv .aiv-ask{margin-top:8px;padding-top:6px;border-top:1px dashed var(--border)}
+.aiv .aiv-ask{margin-top:8px;padding-top:6px;border-top:1px solid var(--border-light)}
 .aiv details{font-size:var(--fs-13);color:var(--muted);margin-top:2px}
-.aiv summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--blue);font-weight:700;list-style:none}
+.aiv summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue);font-weight:700;list-style:none}
 .aiv summary::-webkit-details-marker{display:none}
 .aiv summary::before{content:"▸";margin-right:6px;transition:transform .15s}
 .aiv details[open]>summary::before{transform:rotate(90deg)}
-.aiv details.aiv-more{font-size:var(--fs-14);color:inherit;border-top:1px dashed var(--border);margin-top:8px}
+.aiv details.aiv-more{font-size:var(--fs-14);color:inherit;border-top:1px solid var(--border-light);margin-top:8px}
 .aiv details details{margin-left:2px}
 .aiv blockquote{margin:2px 0 4px}
 .aiv-note{margin:0;font-size:var(--fs-12);color:var(--muted)}
-.memoline{display:flex;gap:8px;align-items:flex-start;background:var(--white);border:1px solid var(--border-light);border-radius:var(--r-ctl);padding:8px 10px;font-size:var(--fs-14)}
+.memoline{display:flex;flex-direction:column;gap:6px;align-items:stretch;background:var(--white);border:1px solid var(--border-light);border-radius:var(--r-ctl);padding:8px 10px;font-size:var(--fs-14)}
 .memoline span{flex:1;min-width:0;overflow-wrap:anywhere}
-.memoline button{flex:none;min-height:36px}
+.memoline button{flex:none;align-self:flex-end}
 
 .letter{padding:14px 18px 16px}
 .letter textarea,.letter .body{background-color:transparent;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,var(--border-light) 33px,var(--border-light) 34px);background-attachment:local}
@@ -302,8 +314,8 @@ textarea.box{min-height:88px;line-height:1.7}
 .count.over{color:var(--danger)}
 .warn{color:var(--danger);font-size:var(--fs-14)}
 .checks{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-14)}
-.checks label{display:flex;gap:8px;align-items:flex-start;min-height:32px}
-.checks input{margin-top:5px;accent-color:var(--blue);width:18px;height:18px;flex:none}
+.checks label{display:flex;gap:10px;align-items:center;min-height:44px}
+.checks input{margin:0;accent-color:var(--blue);width:24px;height:24px;flex:none}
 
 .stamps{display:grid;grid-template-columns:repeat(3,96px);justify-content:space-between;row-gap:12px}
 .stamp{width:96px;height:112px;filter:drop-shadow(0 1px 2px rgba(32,48,71,.18))}
@@ -329,7 +341,7 @@ textarea.box{min-height:88px;line-height:1.7}
 select{font:inherit;color:var(--body);background:var(--white);border:1px solid var(--border);border-radius:var(--r-ctl);padding:8px 10px;min-height:44px;max-width:100%}
 
 .list{display:flex;flex-direction:column;gap:10px}
-.list .t{font-family:var(--heading);font-weight:700;overflow-wrap:anywhere}
+.list .t{font-family:var(--heading);font-weight:700;font-size:var(--fs-16);line-height:1.5;overflow-wrap:anywhere}
 .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:var(--fs-13);color:var(--muted)}
 .note-item{display:flex;flex-direction:row;gap:12px;align-items:flex-start}
 .note-item img{width:44px;height:36px;flex:none;margin-top:2px}
@@ -355,18 +367,19 @@ select{font:inherit;color:var(--body);background:var(--white);border:1px solid v
 .sheet .inner:focus{outline:none}
 /* どのシートも、上の帯の「とじる」で閉じられる（下まで送らなくていい） */
 .sheet-top{position:sticky;top:-18px;margin:-18px -18px 0;padding:8px 10px 8px 18px;background:var(--ground);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;z-index:2;border-radius:var(--r-sheet) var(--r-sheet) 0 0}
-.sheet-top span{font-size:var(--fs-13);color:var(--muted);font-weight:700}
+.sheet-top span{font-size:var(--fs-12);color:var(--muted);font-weight:700}
 .sheet-top .btn-link{min-height:44px;padding:8px 10px}
 /* 終わりの1画面 */
 .endcard{display:flex;flex-direction:column;gap:12px;text-align:left}
 .endcard .stamp-got{display:flex;align-items:center;gap:10px}
 .endcard .stamp-got img{width:56px;height:56px}
 .revisit{background:var(--white);border:1.5px solid var(--border);border-radius:var(--r-card);padding:14px;display:flex;flex-direction:column;gap:6px}
-.revisit .t{font-family:var(--heading);font-weight:700;font-size:var(--fs-17)}
+.revisit .t{font-family:var(--heading);font-weight:700;font-size:var(--fs-16)}
 /* 大人: 並べる（形A） */
 .qlist{display:flex;flex-direction:column;gap:8px}
 .qpick{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--white);border:1px solid var(--border);border-radius:var(--r-ctl);padding:14px;font-family:var(--heading);font-weight:700;font-size:var(--fs-16);line-height:1.5;width:100%}
 .qpick .fdot{margin-top:.45em}
+.qpick::after{content:"→";margin-left:auto;align-self:center;color:var(--blue);font-family:var(--heading);font-weight:700;flex:none}
 .qpick:hover{border-color:var(--blue)}
 .qp-body{display:flex;flex-direction:column;gap:6px;min-width:0}
 .marks{display:flex;flex-wrap:wrap;gap:4px}
@@ -380,10 +393,13 @@ select{font:inherit;color:var(--body);background:var(--white);border:1px solid v
 .sendbar{position:sticky;bottom:-18px;margin:0 -18px;padding:10px 18px 14px;background:var(--ground);border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;z-index:2}
 .qhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .qhead .pos{font-size:var(--fs-13);color:var(--muted);font-weight:700}
-.qhead .btn{min-height:40px;padding:6px 14px;font-size:var(--fs-14)}
+.qhead .btn{padding:6px 14px;font-size:var(--fs-14)}
 .aback{justify-content:flex-start;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom,0px));background:var(--body);color:var(--white);padding:10px 16px;border-radius:var(--r-ctl);z-index:30;font-size:var(--fs-14);max-width:min(92vw,460px);text-align:center;box-shadow:0 6px 18px rgba(32,48,71,.2)}
-footer{font-size:var(--fs-12);color:var(--muted);display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:14px}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+.note-item .btn-link{min-width:44px;margin-block:-4px -12px}
+.btn-link.inl{margin-block:-11px}
+footer{font-size:var(--fs-13);color:var(--muted);display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:14px}
 </style>
 </head>
 <body>
@@ -760,7 +776,7 @@ function teenHome(){
       '<div class="card note-item"><img src="'+FS(n.feel)+'" alt="'+FEELS[n.feel].name+'"><div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:4px">'+
       '<span class="meta"><span>'+esc(ago(n))+'</span>'+(n.before>0&&n.after>0?'<span class="pill tag">'+FEELS[n.feel].name+' '+n.before+' → '+n.after+'</span>':'')+(n.sent?'<span class="pill wait">届けた</span>':'')+'</span>'+
       '<span class="t">'+(n.read?'<span class="help" style="margin:0;display:block">読んだ問い</span>'+esc(n.read):esc(n.q))+'</span>'+(n.ans?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
-      '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'" style="min-height:36px;padding:2px 4px;font-size:.85rem">消す</button></span></div></div>').join("")+'</div>';
+      '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
   h+='</section>';
   if(mine.length) h+='<section class="sec"><h2>届けた問い</h2><div class="list">'+mine.map(q=>'<div class="card"><span class="t">'+esc(q.text)+'</span><span class="meta">'+statusPill(q.status==="live"&&!q.replies.length?"waiting":q.status)+'</span>'+(q.status==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>'+crisisCard():'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>').join("")+'</div></section>';
@@ -907,7 +923,7 @@ function openReading(noteId,feel){
   // 人の返事がある問いと、AI の視点がある問い（返事がまだ無くても読める）。開くたびに混ぜる
   const qs=S.questions.filter(q=>q.status==="live"&&!q.mine&&(q.replies.some(r=>r.status==="live")||aiOf(q))).map(q=>[Math.random(),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])
     .sort((a,b)=>(feel?(b.feel===feel)-(a.feel===feel):0)).slice(0,3);
-  const layer=openSheet('<h3 style="font-size:1.05rem">'+(feel?'「'+FEELS[feel].name+'」に近い問いから':'みんなの「なんで？」')+'</h3>'+
+  const layer=openSheet('<h3 class="h3">'+(feel?'「'+FEELS[feel].name+'」に近い問いから':'みんなの「なんで？」')+'</h3>'+
     qs.map(q=>{ const rs=q.replies.filter(r=>r.status==="live"), ai=aiOf(q);
       return '<div class="card"><span class="meta">'+dotOf(q.feel)+''+FEELS[q.feel].name+'</span><span class="t">'+esc(q.text)+'</span>'+
         (rs.length?'<div class="others">'+rs.map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+(ai?aiBlock(ai):'')+'</div>'; }).join("")+
@@ -1205,7 +1221,7 @@ function adultView(){
   h+=nudgeLine(ai);
   h+='</section>';
   h+='<p class="help">1つの問いに返事は1回だけ。名前は出ません。問いを出した人と個別にやり取りすることはありません。'+(q.hasAsker?'お礼は、問いを書いた人が返事を読んでから絵で届きます。':(NO_THANKS[q.origin]||NO_THANKS.borrowed))+(S.adultType?' <button type="button" class="btn-link" data-act="retype">タイプを変える</button>':'')+'</p>';
-  h+='<p class="help" style="text-align:right"><button type="button" class="btn-link" data-report="'+q.id+'" style="min-height:36px;padding:2px;font-size:.85rem">心配な書きこみかも → 運営に知らせる</button></p>';
+  h+='<p class="help"><button type="button" class="btn-link" data-report="'+q.id+'">心配な書きこみかも → 運営に知らせる</button></p>';
   return h+modeLine;
 }
 // 書く前のひと言。AI の視点がある問いでは、書いたあとに読めることだけ伝える（中身は見せない）
@@ -1213,7 +1229,7 @@ function nudgeLine(ai){ return '<p class="nudge-own"><b>正解は要りません
 // 書いたあとのごほうび: 古典の言葉（返事・メモのどちらで終えても）
 function aiAfter(qid){ const ai=aiOf(S.questions.find(x=>x.id===qid)); if(!ai) return '';
   // 比べさせない（Fable 12-03 直し2）。並びの事実だけを言う: 中高生の画面では人の返事が上、古典はその下
-  return '<section class="sec aiafter"><span class="eyebrow">あなたの返事が載ったら</span><h3 style="font-size:1.05rem;margin:0">同じ問いに並ぶ、古典の'+ai.voices.length+'人</h3><p class="help" style="margin:0">中高生の画面では、人の返事が上。あなたの返事の下に、この'+ai.voices.length+'人の言葉が並びます。</p>'+aiFold(ai,{adult:true})+'</section>'; }
+  return '<section class="sec aiafter"><span class="eyebrow">あなたの返事が載ったら</span><h3 class="h3">同じ問いに並ぶ、古典の'+ai.voices.length+'人</h3><p class="help" style="margin:0">中高生の画面では、人の返事が上。あなたの返事の下に、この'+ai.voices.length+'人の言葉が並びます。</p>'+aiFold(ai,{adult:true})+'</section>'; }
 // 書き終えた所の次の一歩: 次の問いを1つ（問いの1文で）と「きょうはここまで」。読める問いが無いときは、前のままの2つ
 function adultNext(qid){ const from=S.questions.find(x=>x.id===qid)||null, nx=nextPick(from,adultCards(),{rich:adultRich});
   return nx?nextCard(nx,"adult","次に考えるなら")+'<div class="row"><button type="button" class="btn btn-secondary" data-act="endDone">きょうはここまで</button></div>'
@@ -1222,9 +1238,9 @@ function adultNext(qid){ const from=S.questions.find(x=>x.id===qid)||null, nx=ne
 function adultEndView(){
   const e=aRun.end; let h='<section class="sec endcard">';
   if(e.kind==="reply"){
-    h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.again?'直して出しました。':'返事を出しました。')+'</h2>'+(e.q?'<div class="paper card"><span class="quote">'+esc(e.q)+'</span><span style="white-space:pre-wrap">'+esc(e.text)+'</span></div>':'')+'<p class="help" style="margin:0">決まりと AI が確かめてから載ります。'+(e.hasAsker?'お礼は絵で届きます（届かないこともあります）。':(NO_THANKS[e.origin]||NO_THANKS.borrowed))+'載ったかは「ノート」で分かります。</p>';
+    h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.again?'直して出しました。':'返事を出しました。')+'</h2>'+(e.q?'<div class="paper card"><span class="quote">'+esc(e.q)+'</span><span class="mine">'+esc(e.text)+'</span></div>':'')+'<p class="help" style="margin:0">決まりと AI が確かめてから載ります。'+(e.hasAsker?'お礼は絵で届きます（届かないこともあります）。':(NO_THANKS[e.origin]||NO_THANKS.borrowed))+'載ったかは「ノート」で分かります。</p>';
     if(e.st) h+='<div class="stamp-got">'+img(e.st)+'<span>切手（'+ICONS[e.st].name+'）が1枚ふえました。</span></div>';
-    if(e.home&&e.hasAsker) h+='<p class="help" style="margin:0">お礼が届いたか見に来るなら、ホーム画面に置いておくと早い。<button type="button" class="btn-link" data-act="homeHow" style="min-height:36px;padding:2px 4px">置き方を見る</button></p>';
+    if(e.home&&e.hasAsker) h+='<p class="help" style="margin:0">お礼が届いたか見に来るなら、ホーム画面に置いておくと早い。<button type="button" class="btn-link inl" data-act="homeHow">置き方を見る</button></p>';
   } else {
     h+='<h2 class="stephead" id="endTitle" tabindex="-1">メモを残しました。</h2>'+(e.q?'<p class="quote">'+esc(e.q)+'</p>':'')+'<p>メモは、この端末のブラウザの中だけにあります。残しておきたいなら、コピーしておくと確かです。</p>'+
        '<div class="row"><button type="button" class="btn btn-secondary" data-act="copyMemo">メモをコピー</button><button type="button" class="btn-link" data-think="'+e.qid+'">この問いに返事も書く</button></div>';
@@ -1232,7 +1248,7 @@ function adultEndView(){
   }
   // 書いたあとに、同じ問いへのほかの人の返事（比べさせない。並んでいる事実だけ言う）。人の返事が先、古典の言葉はその下。そのあとに、次の問い
   if(e.kind==="reply"&&e.qid){ const q0=S.questions.find(x=>x.id===e.qid), others=q0?q0.replies.filter(r=>r.status==="live"&&!r.mine):[];
-    if(others.length) h+='<section class="sec"><span class="eyebrow">同じ問いに</span><h3 style="font-size:1.05rem;margin:0">ほかの人の返事（'+others.length+'人）</h3><div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div></section>'; }
+    if(others.length) h+='<section class="sec"><span class="eyebrow">同じ問いに</span><h3 class="h3">ほかの人の返事（'+others.length+'人）</h3><div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div></section>'; }
   // 古典の言葉は返事を出したあとだけ（メモだけのあとに見せると、読んでから「この問いに返事も書く」へ進めて、書く前に読むのと同じになる）。ボタンの下に置く（長いので）
   if(e.kind==="reply"&&e.qid) h+=aiAfter(e.qid);
   h+=adultNext(e.qid);
@@ -1240,7 +1256,7 @@ function adultEndView(){
   h+='<p class="help" style="margin:0"><button type="button" class="btn-link" data-act="askFromAdult">書いていて浮かんだ、自分の「なんで？」を出す</button></p>';
   // タイプを聞く札はボタンの下に（ボタンがナビに隠れないように）
   if(e.kind==="reply"&&!S.adultType&&(!S.typeAsked||S.typeAsked===e.id)){ if(!S.typeAsked){ e.id=e.id||Date.now(); S.typeAsked=e.id; save(); } } else e.noType=true;
-  if(e.kind==="reply"&&!e.noType&&!S.adultType) h+='<div class="card"><h3 style="font-size:1rem">ひとつだけ: あなたに近いのは？（選ばなくても使えます）</h3>'+Object.entries(ADULT_TYPES).map(([k,v])=>'<button type="button" class="choice" data-atype="'+k+'"><div><b>'+v.name+'</b><span>'+v.lead+'</span></div></button>').join("")+'</div>';
+  if(e.kind==="reply"&&!e.noType&&!S.adultType) h+='<div class="card"><h3 class="h3">ひとつだけ: あなたに近いのは？（選ばなくても使えます）</h3>'+Object.entries(ADULT_TYPES).map(([k,v])=>'<button type="button" class="choice" data-atype="'+k+'"><div><b>'+v.name+'</b><span>'+v.lead+'</span></div></button>').join("")+'</div>';
   return h+'</section>';
 }
 function adultRead(){ return ""; }
@@ -1257,7 +1273,7 @@ function adultNote(){
     const body=r.text.length>70?'<details class="why"><summary>'+esc(r.text.slice(0,70))+'…（全部読む）</summary><span style="white-space:pre-wrap">'+esc(r.text)+'</span></details>':'<span style="white-space:pre-wrap">'+esc(r.text)+'</span>';
     return '<div class="card"><span class="quote">'+esc(q.text)+'</span>'+body+'<span class="meta">'+statusPill(r.status)+'</span>'+
       (r.status==="held"?'<span class="help" style="margin:0">'+esc(r.holdFrom||"運営から")+': '+esc(r.holdWhy||"載せない理由は、運営が選んでいるところ")+'。直せば、もう一度出せます。</span><div class="row"><button type="button" class="btn btn-secondary" data-think="'+q.id+'">書き直す</button></div>':'')+'</div>'; }).join(""):'<p class="help">まだありません。</p>')+'</div></section>';
-  h+='<section class="sec"><h2>自分のメモ</h2><p class="help">届けなかった考えも残ります。あなただけが見られます（この端末のブラウザの中だけ。しばらく開かないと消えることがあります）。</p><div class="list">'+(S.adultMemos.length?S.adultMemos.slice().reverse().map((m,i)=>'<div class="card"><span class="quote">'+esc(m.q)+'</span><span style="white-space:pre-wrap">'+esc(m.text)+'</span><span style="text-align:right"><button type="button" class="btn-link" data-copymemo="'+(S.adultMemos.length-1-i)+'" style="min-height:36px;padding:2px 4px">メモをコピー</button></span></div>').join(""):'<p class="help">まだありません。</p>')+'</div></section>';
+  h+='<section class="sec"><h2>自分のメモ</h2><p class="help">届けなかった考えも残ります。あなただけが見られます（この端末のブラウザの中だけ。しばらく開かないと消えることがあります）。</p><div class="list">'+(S.adultMemos.length?S.adultMemos.slice().reverse().map((m,i)=>'<div class="card"><span class="quote">'+esc(m.q)+'</span><span style="white-space:pre-wrap">'+esc(m.text)+'</span><span style="text-align:right"><button type="button" class="btn-link" data-copymemo="'+(S.adultMemos.length-1-i)+'">メモをコピー</button></span></div>').join(""):'<p class="help">まだありません。</p>')+'</div></section>';
   h+='<section class="sec"><h2>切手帳</h2><p class="help">考えた日に1枚ふえます。</p>'+stampGrid(S.adultStamps)+'</section>';
   return h;
 }
@@ -1298,7 +1314,7 @@ function thinkFlow(qid){
          // 「返事を出す」はシートの下に貼りつける（長い画面でも、押せるか・あと何が要るかが見える）
          '<div class="sendbar"><p class="help" id="replyWhy" style="margin:0"></p>'+
          '<div class="row"><button type="button" class="btn btn-primary" id="sendReply" disabled>'+(held?'直して出す':'返事を出す')+'</button><button type="button" class="btn-link" id="backStep">メモにもどる</button></div></div>'+
-         '<p class="help">決まりと AI が確かめてから、問いを書いた人に届きます（気になるものは運営が読みます）。<button type="button" class="btn-link" id="repHere" style="min-height:36px;padding:2px">気になる気配がある → 運営に知らせる</button></p>';
+         '<p class="help">決まりと AI が確かめてから、問いを書いた人に届きます（気になるものは運営が読みます）。<button type="button" class="btn-link inl" id="repHere">気になる気配がある → 運営に知らせる</button></p>';
     }
     const grab=()=>{ if(af.step===1){ const a=$("#m1"); if(!a) return; af.first=a.value; af.memory=$("#m2").value; af.doubt=$("#m3").value; } else { const r=$("#replyText"); if(r) af.reply=r.value; } };
     const leave=()=>{ grab(); persist(); closeSheet(); render(); if(hasText()) toast("書きかけは残してあります"); };
@@ -1381,7 +1397,7 @@ function agyPill(it){
   const mk=STAFF.marks[it.kind+":"+it.id];
   if(!mk||mk.state==="taken") return '<span class="pill wait">Agy はまだ読んでいない</span>';
   if(mk.state==="rule") return '<span class="pill held">'+((mk.flags||[]).indexOf("retries")>=0?"Agy に3回下げられた書き直し":"決まりで保留")+'</span>';
-  if(mk.verdict==="hide") return '<span class="pill held" style="white-space:normal;border-radius:12px">Agy が下げた: '+esc(AGY_REASON[mk.reason]||AGY_REASON.other)+'</span>';
+  if(mk.verdict==="hide") return '<span class="pill held" style="white-space:normal;border-radius:var(--r-ctl)">Agy が下げた: '+esc(AGY_REASON[mk.reason]||AGY_REASON.other)+'</span>';
   if(mk.verdict==="unsure") return '<span class="pill held">Agy: 分からない</span>';
   return '<span class="pill live">Agy は通した</span>';
 }
@@ -1401,7 +1417,7 @@ function openLetter(qid,rid){
     '<div class="paper letter"><label>'+esc(r.from)+'より</label><div class="body">'+esc(r.text)+'</div></div>'+
     '<p class="help">これは答えではなく、ひとりの人の考え。あなたはどう思う？</p>'+
     '<div class="prompt"><label for="ownLetter">読んで、自分はどう思った？（自分だけ・ノートに残る）</label><textarea class="box" id="ownLetter" maxlength="160"></textarea></div>'+
-    '<div id="thxArea">'+(r.thanked?thanked():r.thankable===false?'<p class="help">この返事を書いた人には、お礼の絵を届ける道がない（館で受け取った返事など）。読んで思ったことは、上に書けばノートに残る。</p>':'<h3 style="font-size:1rem">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
+    '<div id="thxArea">'+(r.thanked?thanked():r.thankable===false?'<p class="help">この返事を書いた人には、お礼の絵を届ける道がない（館で受け取った返事など）。読んで思ったことは、上に書けばノートに残る。</p>':'<h3 class="h3">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
       '<div class="row"><button type="button" class="btn btn-primary" id="sendThanks"'+(pick?'':' disabled')+'>お礼を送る</button></div><p class="help">ことばは付けられません。だれが送ったかは相手に分かりません。</p>')+'</div>'+
     '<div class="row"><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button><button type="button" class="btn-link" id="reportSheet">運営に知らせる</button></div>',"あなたへの返事",leave);
   document.querySelectorAll("[data-sticker]").forEach(b=>b.onclick=()=>{ pick=b.dataset.sticker; document.querySelectorAll("[data-sticker]").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); const s=$("#sendThanks"); if(s){ s.disabled=false; s.scrollIntoView({block:"nearest",behavior:"smooth"}); } });
