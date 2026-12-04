@@ -180,7 +180,9 @@ textarea.box{min-height:88px;line-height:1.7}
 .choice img{width:40px;height:40px;flex:none}
 .choice b{font-family:var(--heading);display:block}
 .choice span{font-size:.82rem;color:var(--muted)}
-.choice .tq{display:block;font-family:var(--heading);font-weight:700;font-size:.98rem;color:var(--body);line-height:1.5;margin:2px 0}
+.choice .tq{display:block;font-family:var(--heading);font-weight:700;font-size:1.06rem;color:var(--body);line-height:1.5;margin:4px 0 2px}
+/* 見出しと問いの1文を同じ字にしない: 見出しは小さい青い札の字（「次に読むなら」と同じ）、問いの1文を主役に（12-04 本人） */
+.choice.teaser b{font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;color:var(--blue)}
 .nextq{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;background:var(--white);border:1.5px solid var(--blue);border-radius:16px;padding:14px 16px}
 .nextq:hover{background:var(--pale)}
 .nextq .why{font-size:.82rem;color:var(--muted)}
