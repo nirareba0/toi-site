@@ -52,7 +52,7 @@ const db = new PGlite();
 await db.exec(SUPPORT);
 for (const f of ['schema.sql', 'line-notify.sql', 'line-sync.sql', 'line-reactions.sql']) await db.exec(read(f));
 await db.exec(LINE_STUB);
-for (const f of ['web-push.sql', 'app-standalone.sql', 'staff-review.sql', 'agy-review.sql', 'proto-base.sql']) await db.exec(read(f));
+for (const f of ['web-push.sql', 'app-standalone.sql', 'staff-review.sql', 'agy-review.sql', 'proto-base.sql', 'next-counts.sql']) await db.exec(read(f));
 // 見回り役（Agy）: 合言葉 '7'×64 を登録し、動かし方は環境変数 AGY_MODE（既定 live）。node scripts/agy-worker.mjs --once --api http://localhost:8796 を AGY_REVIEW_TOKEN=7…7 で回す
 await db.query("select toi_agy_register(encode(sha256(convert_to($1, 'UTF8')), 'hex'), 'dev')", [AGY_TOKEN]);
 await db.query("update push_settings set value = $1 where key = 'agy_mode'", [process.env.AGY_MODE || 'live']);

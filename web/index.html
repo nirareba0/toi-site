@@ -475,6 +475,24 @@ async function clientHash(){
 async function rpc(fn,args){
   const r=await fetch(API.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json",apikey:API.key,Authorization:"Bearer "+API.key},body:JSON.stringify(args||{})});
   const j=await r.json().catch(()=>null); if(!r.ok) throw new Error((j&&(j.message||j.error))||("http "+r.status)); return j; }
+// ---- 個人を見分けない数（supabase/next-counts.sql・js/counts.mjs）----
+// サーバーへ送るのは、決まった名前の出来事の +1 と、側・入口だけ。どの問いを開いたかは、このタブの中だけで数える。使う人に数は見せない。
+// モジュールが届くまでの分は貯めておいて流す。運営の画面は数えない。数えられなくても、画面は止めない
+let TRK=null; const trkQ=[];
+function trk(fn){ const a=[].slice.call(arguments,1); if(S.entry==="staff") return; if(TRK){ try{ TRK[fn].apply(TRK,a); }catch(e){} } else if(trkQ.length<60) trkQ.push([fn,a]); }
+const count=ev=>trk("hit",ev);
+function sendCount(ev,side,src){ if(!API.ok) return null;
+  return fetch(API.url+"/rest/v1/rpc/next_count",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json",apikey:API.key,Authorization:"Bearer "+API.key},body:JSON.stringify({p_event:ev,p_side:side,p_src:src})}); }
+async function loadCounts(){
+  try{ const m=await import("./js/counts.mjs"), p=new URLSearchParams(location.search);
+    let ss=null, ls=null; try{ ss=window.sessionStorage; ls=window.localStorage; }catch(e){}
+    const mem=()=>{ const o={}; return {getItem:k=>(k in o?o[k]:null),setItem:(k,v)=>{ o[k]=String(v); },removeItem:k=>{ delete o[k]; }}; }; ss=ss||mem(); ls=ls||mem();
+    if(p.has("nocount")) m.setNoCount(ls,p.get("nocount")!=="0");
+    // 入口（?src=）は、その訪問のあいだだけ覚える（前に来たときの入口を、次の訪問に付けない）
+    try{ if(p.get("src")) ss.setItem("toi.src",p.get("src")); }catch(e){}
+    TRK=m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return ss.getItem("toi.src")||""; }catch(e){ return ""; } }});
+    trkQ.splice(0).forEach(([fn,a])=>{ try{ TRK[fn].apply(TRK,a); }catch(e){} });
+  }catch(e){} }
 const REASON={question:{personal:"名前や学校など、だれか分かりそうな所がある",topic:"なんでポストで扱う話題とちがう",support:"相談できるところにつないだほうがよさそう"},
   answer:{contact:"名前・連絡先・会う誘いのように読める所がある",push:"答えを決めつけているように読める",identify:"問いを書いた人が分かりそうな書き方がある"}};
 // Agy（載せる前に読む AI）が下げた理由。DB は 'agy:<種類>' で返す
@@ -798,7 +816,7 @@ function doPost(inFix){
   if(hasContact(v)) return toFix(POST_WHY.contact);
   const btn=$(inFix?"#doSend":"#postNow"); if(btn) btn.disabled=true;
   (async()=>{ let res=null; try{ res=await rpc("next_ask",{p_client_hash:HASH,p_body:v,p_feel:s.feel,p_consent:false}); }catch(e){ res={ok:false,reason:"net"}; }
-    if(res&&res.ok){ s.warn=""; await refresh(); finishTeen("sent"); return; }
+    if(res&&res.ok){ s.warn=""; trk("ask"); await refresh(); finishTeen("sent"); return; }
     // 相談先の言葉は DB が断る（どこにも残らない）。止める画面へ
     if(res&&res.reason==="sos"){ s.sending=false; s.stop=true; save(); render(); window.scrollTo(0,0); return; }
     if(btn) btn.disabled=false;
@@ -1156,7 +1174,7 @@ function thinkFlow(qid){
         if(!res||!res.ok){ const m={contact:"連絡先やリンクのように読める所があります。消してから出してください。",already:"この問いには、もう返事を出しています。",own_question:"自分の問いには返事を書けません。",length:"10字から400字で書いてください。",rate:"きょう出せる数を超えました。あしたまた。",no_question:"この問いは、いまは返事を受けつけていません。",net:"つながりませんでした。書いたものは残してあります。少しあとで、もう一度。",sos:"命や体の危険にかかわる言葉が入っているので、この返事は出せません。心配なことがあるときは「運営に知らせる」から。"}[res&&res.reason]||"出せませんでした。書いたものは残してあります。";
           warn.hidden=false; warn.textContent=m; why.textContent=""; btn.disabled=false; return; }
         const memo=[af.first,af.memory,af.doubt].filter(s=>s.trim()).join("\n"); if(memo){ const old=S.adultMemos.find(m=>m.qid===qid); if(old) old.text=memo; else S.adultMemos.push({qid,q:q.text,text:memo}); }
-        delete S.adultDrafts[qid]; adultDone(); const st=giveStamp("adult"); const i=S.adultSaved.indexOf(q.id); if(i>=0) S.adultSaved.splice(i,1);
+        delete S.adultDrafts[qid]; adultDone(); count("reply"); const st=giveStamp("adult"); const i=S.adultSaved.indexOf(q.id); if(i>=0) S.adultSaved.splice(i,1);
         aRun.stopped=false; aRun.why=""; aRun.prev=null; aRun.seen=0; aRun.paused=false; openOthers=false;
         aRun.end={kind:"reply",st,home:wantHome("reply"),q:q.text,text,again:!!held,hasAsker:q.hasAsker!==false,origin:q.origin}; aRun.homeNow=""; save(); closeSheet();
         await refresh(); render(); window.scrollTo(0,0); };
@@ -1256,7 +1274,7 @@ document.addEventListener("click",e=>{
     else { const draft=S.tf.feel||S.tf.step>1; if(draft) S.teenTab="feel"; else { S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); } }
     save(); render(); window.scrollTo(0,0); return; }
   if(t.dataset.genre!=null){ aRun.genre=t.dataset.genre; aRun.seed=Math.floor(Math.random()*2**31); render(); return; }
-  if(t.dataset.qpick){ const c=adultCards(), i=c.findIndex(x=>x.id===t.dataset.qpick); if(i>=0) S.adultIdx=i; S.metrics.flow.picks++; aRun.stopped=true; aRun.why="pick"; openOthers=false; save(); render(); window.scrollTo(0,0); const b=document.querySelector("[data-think]"); if(b) b.focus({preventScroll:true}); return; }
+  if(t.dataset.qpick){ const c=adultCards(), i=c.findIndex(x=>x.id===t.dataset.qpick); if(i>=0){ S.adultIdx=i; trk("question",c[i].id,c[i].theme,false); } S.metrics.flow.picks++; aRun.stopped=true; aRun.why="pick"; openOthers=false; save(); render(); window.scrollTo(0,0); const b=document.querySelector("[data-think]"); if(b) b.focus({preventScroll:true}); return; }
   if(t.dataset.again){ againSheet(t.dataset.again); return; }
   if(t.dataset.norv){ const n=S.teenNotes.find(x=>x.id===t.dataset.norv); if(n) n.noRevisit=true; save(); render(); return; }
   if(t.dataset.delnote){ const id=t.dataset.delnote; openSheet('<p>このノートを消す？ 消したら、もどせない。</p><div class="row"><button type="button" class="btn btn-primary" id="delYes">消す</button><button type="button" class="btn btn-secondary" id="closeSheet">やめる</button></div>',"ノートを消す");
@@ -1278,7 +1296,7 @@ document.addEventListener("click",e=>{
     // 流れている最中の「考えてみる」: 入れ替わった直後0.5秒の押しは、見えていた問いを開く。押したらその問いで止める
     if(S.entry==="adult"&&S.adultTab==="today"&&!aRun.stopped&&S.adultMode==="flow"){ if(Date.now()-aRun.swappedAt<500&&aRun.prev!=null){ S.adultIdx=aRun.prev; qid=curQ().id; } aRun.stopped=true; aRun.why="think"; aRun.paused=false; flowDone(); }
     if(aRun.end){ aRun.end=null; }
-    S.metrics.flow.think++; if(S.adultMode==="list"&&aRun.why==="pick") S.metrics.flow.thinkList++; if(aRun.why==="back") S.metrics.flow.thinkAfterBack++; save(); render(); thinkFlow(qid); return; }
+    count("think"); S.metrics.flow.think++; if(S.adultMode==="list"&&aRun.why==="pick") S.metrics.flow.thinkList++; if(aRun.why==="back") S.metrics.flow.thinkAfterBack++; save(); render(); thinkFlow(qid); return; }
   if(t.dataset.save){ const id=t.dataset.save, i=S.adultSaved.indexOf(id);
     if(i<0){ S.adultSaved.push(id); S.metrics.flow.saves++; } else S.adultSaved.splice(i,1);
     const home=i<0&&S.adultTab==="today"&&wantHome("save"); aRun.homeExtra=""; save(); render();
@@ -1298,6 +1316,7 @@ document.addEventListener("click",e=>{
   if(act==="sheetClose"){ if(sheetClose) sheetClose(); return; }
   const s=S.tf;
   if(act==="tnext"){ grabTeen();
+    if(s.step===4&&blanksFilled(s)) count("think");
     if(s.step===4){ if(!blanksFilled(s)){ toast(s.free?"「なんで」のあとを書いてね":"空いているところを、自分の言葉でうめてね"); return; } if(s.q.trim().length>80){ toast("80字までにしてね"); return; }
     }
     if(s.step===5 && !s.ans.trim()){ return; }
@@ -1313,10 +1332,10 @@ document.addEventListener("click",e=>{
   if(act==="quit"){ grabTeen(); if(wroteSomething(s)) confirmDrop("やめる","やめる"); else dropFlow(); }
   if(act==="nokeep"){ grabTeen(); confirmDrop("しまわずにおわる","おわる"); }
   if(act==="endNote"){ teenEnd=null; render(); const n=$("#noteSec"); if(n) n.scrollIntoView(); }
-  if(act==="endHome"){ teenEnd=null; render(); window.scrollTo(0,0); }
+  if(act==="endHome"){ count("stop"); teenEnd=null; render(); window.scrollTo(0,0); }
   // もう1つ考える: 流し直さず、次の問いを止めた札で出す（並べる形なら一覧へ）
   if(act==="endMore"){ aRun.end=null; aRun.prev=null; aRun.seen=0; aRun.paused=false; S.adultTab="today"; save(); if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why=RM?"rm":"manual"; } render(); window.scrollTo(0,0); }
-  if(act==="endDone"){ aRun.end=null; if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why="stop"; } S.adultTab="note"; save(); render(); window.scrollTo(0,0); }
+  if(act==="endDone"){ count("stop"); aRun.end=null; if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why="stop"; } S.adultTab="note"; save(); render(); window.scrollTo(0,0); }
   if(act==="copyMemo"){ const e2=aRun.end; if(e2&&e2.text) copyText(e2.text,"メモをコピーしました"); }
   if(act==="reshuffle"){ const shown=pickShown(adultCards()).map(c=>c.id); aRun.recent=[...new Set([...(aRun.recent||[]),...shown])].slice(-30); aRun.seed=Math.floor(Math.random()*2**31); render(); }
   // 次の問い →: 流れを始めない（流れている最中に押したら、そこで止めて次の問いへ）
@@ -1327,7 +1346,7 @@ document.addEventListener("click",e=>{
   if(act==="fixq"){ grabTeen(); s.sending=true; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="unfix"){ grabTeen(); s.sending=false; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="readall"){ openReading(null,null); }
-  if(act==="toggleOthers"){ openOthers=!openOthers; render(); }
+  if(act==="toggleOthers"){ openOthers=!openOthers; if(openOthers){ const q=curQ(); if(q) trk("question",q.id,q.theme,true); } render(); }
   if(act==="toTeen"){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); save(); render(); window.scrollTo(0,0); }
   if(act==="landgo"){ S.tf.land=false; save(); render(); window.scrollTo(0,0); }
   if(act==="landother"){ S.tf=newTf(); WHAT=""; save(); render(); window.scrollTo(0,0); }
@@ -1353,6 +1372,8 @@ document.addEventListener("input",e=>{
   if(id==="tQ"){ t.q=e.target.value; updateCrisisSlot(t.q); save(); }
   if(id==="tAns"){ t.ans=e.target.value; const b=$("#ansNext"); if(b) b.disabled=!t.ans.trim(); updateCrisisSlot(t.ans); save(); }
 });
+// 「知らせを受け取る」（前の画面へ移る）を押した数
+document.addEventListener("click",e=>{ const a=e.target.closest&&e.target.closest('a[href^="classic.html#notify"]'); if(a) count("notify"); },true);
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#layer").innerHTML&&sheetClose) sheetClose(); });
 window.addEventListener("hashchange",()=>location.reload());
 (async function boot(){
@@ -1360,6 +1381,7 @@ window.addEventListener("hashchange",()=>location.reload());
   try{ const c=await import("./js/config.js"); API.url=c.SUPABASE_URL||""; API.key=c.SUPABASE_ANON_KEY||""; API.ok=!!(API.url&&API.key&&!/xxxxxxxx/.test(API.url)&&!/eyJ\.\.\./.test(API.key)); }catch(e){ API.ok=false; }
   if(!API.ok) SV.error="no_config";
   HASH=await clientHash();
+  loadCounts(); trk("open",{standalone:STANDALONE}); try{ if(STANDALONE&&window.Notification&&Notification.permission==="granted") count("push_ok"); }catch(e){}
   if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
   loadAI().then(ok=>{ if(ok&&!$("#layer").innerHTML) render(); });
   await refresh();
