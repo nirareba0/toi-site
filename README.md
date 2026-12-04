@@ -247,3 +247,18 @@ LINE の ID の代わりに、端末の `client_hash`（投函・通知と同じ
 | 並べて走らせた結果 | `select * from toi_agy_compare();`（直近14日の Agy の判定と人の決め。`agree` が false のものがずれ） |
 
 流す順: `staff-review.sql` のあとに `supabase/agy-review.sql`（何度流してもよい。`staff-review.sql` を流し直しても消えない）。テスト: `supabase/tests/agy-review.test.mjs`（判定役 `scripts/agy-review/judge.mjs` が手元にあれば、言葉の一覧が同じかも見る）。
+
+## 個人を見分けない数（2026-12-04〜。本番は 2026-12-11 から）
+
+「どれくらい開かれているか」「読んだあと次の問いへ進んだか」を、だれが、を持たずに数える。指標の意味は AIOS の `core/projects/toi-corner/specs/curiosity-metrics-20261204.md` §5。
+
+| もの | 中身 |
+|---|---|
+| 表 | `next_counts`（日・出来事・側・入口・数）。端末の印・IP・時刻は持たない。ブラウザからは読めない・書けない |
+| 数える | `next_count(出来事, 側, 入口)`。出来事は `toi_next_count_events()` にある名前だけ。入口（`?src=`）は英数とハイフン 24字まで・1日 30種類まで。1つの出来事は1日 5,000 まで。外れたものは黙って捨てる |
+| 端末の側 | `web/js/counts.mjs`。1回の訪問で同じ出来事は1回だけ送る。「2つ目の問いへ」「違う分野へ」「読んだあとノートに」は端末の中で数え、+1 だけ送る。どの問いを開いたかは送らない |
+| 読む | `node scripts/counts-report.mjs [--days 7]`（運営の印が要る＝`staff-pc.mjs --register` のあと）。分母が 20 未満の指標は割り算をしない |
+| 数えない端末 | 運営・作る人の端末は、1回 `?nocount=1` を付けて開く（戻すときは `?nocount=0`） |
+
+流す順: `staff-review.sql` のあとに `supabase/next-counts.sql`（何度流してもよい。ほかの表・関数は書き換えない）。テスト: `supabase/tests/next-counts.test.mjs`・`web/tests/counts.test.mjs`。
+`push_ok` は「通知を許可してある端末が、ホーム画面のアイコンから開いた」の数（許可を押した瞬間は前の画面 `classic.html` の中なので、ここでは取っていない）。
