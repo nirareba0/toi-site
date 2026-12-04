@@ -198,6 +198,22 @@ textarea.box:focus-visible,input.field:focus-visible,select:focus-visible{outlin
 .choice .tq{display:block;font-family:var(--heading);font-weight:700;font-size:var(--fs-16);color:var(--body);line-height:1.5;margin:4px 0 2px}
 /* 見出しと問いの1文を同じ字にしない: 見出しは小さい青い札の字（「次に読むなら」と同じ）、問いの1文を主役に（12-04 本人） */
 .choice.teaser b{font-family:inherit;font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;color:var(--blue)}
+/* ただ見る欄（12-04・AIOS specs/watch-feed-metrics-20261204.md）: 1画面に1問・縦に送る・7枚で区切る。自動で進めない */
+body.watching{padding-bottom:0}
+.watch{overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;height:calc(100dvh - 82px - var(--nav-h) - env(safe-area-inset-bottom,0px))}
+.watch::-webkit-scrollbar{display:none}
+.wcard{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:8px;padding-bottom:14px;overflow:hidden}
+.wbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden;background:var(--white);border:1px solid var(--border);border-radius:var(--r-sheet);padding:20px;box-shadow:var(--shadow-sm)}
+.whead{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.wfeel{width:120px;height:auto}.watch:focus-visible{outline-offset:3px;border-radius:var(--r-card)}
+.wq{font-size:var(--fs-24);line-height:1.45;overflow-wrap:anywhere;text-wrap:wrap}
+.wq.long{font-size:var(--fs-20)}
+.wpeek .wtxt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.wact{display:flex;gap:10px;flex-wrap:wrap}
+.wact .btn{flex:1 1 140px}
+.wend .wfeel{width:72px}
+.wend h2{font-size:var(--fs-20)}.wend .wact{flex-direction:column}.wend .wact .btn{flex:none}.wcard .flowtop{min-height:44px}
+@media (max-width:350px){.wq{font-size:var(--fs-20)}}
+@media (max-height:640px){.whead{flex-direction:row;align-items:center;gap:10px}.wfeel{width:48px}.wend .wfeel{width:48px}.wpeek .wtxt{-webkit-line-clamp:2}.wcard{gap:6px;padding-bottom:10px}.wbody{gap:8px;padding:12px 14px}}
 .nextq{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:14px 16px;box-shadow:var(--shadow-sm);margin-top:10px}
 @media (hover:hover){.nextq:hover{border-color:var(--blue)}}
 .nextq .why{font-size:var(--fs-13);color:var(--muted)}
@@ -679,6 +695,7 @@ let lastStepKey="", lastRender=0;
 function render(){
   const inFlow=S.entry==="teen"&&S.teenTab==="feel";
   document.body.classList.toggle("flow",inFlow);
+  const watching=S.entry==="teen"&&!inFlow&&!!tWatch&&!teenEnd&&!tBrowse; document.body.classList.toggle("watching",watching);
   const role=S.entry==="teen"||S.entry==="adult";
   $("#whoTag").textContent=S.entry==="staff"?"運営":"";
   $("#roleSlot").innerHTML=!role?'':'<div class="role-seg" role="group" aria-label="使い方の切り替え">'+["teen","adult"].map(r=>'<button type="button" data-role="'+r+'" aria-pressed="'+(S.entry===r)+'">'+ROLE[r]+'</button>').join("")+'</div>';
@@ -687,12 +704,12 @@ function render(){
   else if(S.entry==="teen") h+=inFlow?teenFlow():teenHome();
   else if(S.entry==="adult") h+=adultView();
   else h+=staffView();
-  if(!inFlow) h+='<footer><p class="notice">問いと返事は、決まりと AI が確かめてから載ります。気になるものは運営が読みます。ノート・メモ・書きかけは、この端末の中だけに残ります。</p>'+
+  if(!inFlow&&!watching) h+='<footer><p class="notice">問いと返事は、決まりと AI が確かめてから載ります。気になるものは運営が読みます。ノート・メモ・書きかけは、この端末の中だけに残ります。</p>'+
      '<p>つらいとき: あなたのいばしょ（チャット・24時間）／24時間子供SOSダイヤル 0120-0-78310</p>'+
      (S.entry==="teen"?'<p><button type="button" class="btn-link" data-role="adult">応える側へ（届いた問いに返事を書く画面）</button></p>':S.entry==="adult"?'<p><button type="button" class="btn-link" data-role="teen">問いを出す側へ（気持ちを「なんで？」にする画面）</button></p>':'')+
      '<p class="help"><a href="#staff" style="color:inherit">運営の方へ</a></p></footer>';
   h=offlineMsg()+h;
-  $("#app").innerHTML=h; renderNav(); lastRender=Date.now(); armTick(); syncNav();
+  $("#app").innerHTML=h; renderNav(); lastRender=Date.now(); armTick(); syncNav(); if(watching) watchMount();
   if(inFlow){ const key=S.tf.step+":"+(S.tf.after?1:0)+":"+(S.tf.sending?1:0)+":"+(S.tf.stop?1:0); if(key!==lastStepKey){ lastStepKey=key; const t=$("#stepTitle"); if(t) t.focus({preventScroll:true}); } } else lastStepKey="";
   if(!inFlow&&(teenEnd||aRun.end)){ const t=$("#endTitle"); if(t&&document.activeElement===document.body) t.focus({preventScroll:true}); }
 }
@@ -748,6 +765,7 @@ function againSheet(id){ const n=S.teenNotes.find(x=>x.id===id); if(!n) return;
 function teenHome(){
   if(teenEnd) return teenEndView();
   if(tBrowse) return teenBrowseView();
+  if(tWatch) return teenWatchView();
   const mine=S.questions.filter(q=>q.mine);
   const envs=[]; mine.forEach(q=>q.replies.filter(r=>r.status==="live").forEach(r=>envs.push({q,r})));
   const unopened=envs.some(e=>!e.r.opened);
@@ -761,7 +779,7 @@ function teenHome(){
   h+='<button type="button" class="cta" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><div><b>気持ちから始める（3分）</b><span>気持ちを選ぶ → 「なんで？」にする → 自分で答える</span></div></button>';
   // 入口の札に、いま読める問いを1つ、問いの1文で見せる（日ごとに替わる）。押すと、その問いが先頭の「みんなの問い」へ
   const tz=nextPick(null,tbCards(),{rich:teenRich,rot:Math.floor(dayStart(Date.now())/864e5)});
-  h+=tz?'<button type="button" class="choice teaser" data-next="'+tz.q.id+'" data-nkind="teen" data-nfrom="home"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span class="tq">「'+esc(tz.q.text)+'」</span><span>'+esc(nextMarks(tz.q,"teen"))+'・ほかの問いも</span></div></button>'
+  h+=tz?'<button type="button" class="choice teaser" data-act="twatch" data-wfirst="'+tz.q.id+'"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span class="tq">「'+esc(tz.q.text)+'」</span><span>'+esc(nextMarks(tz.q,"teen"))+'・ほかの問いも</span></div></button>'
     :'<button type="button" class="choice" data-act="tbrowse"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span>ほかの人の問いと、応える人の返事・古典の言葉（AI）</span></div></button>';
   if(envs.length&&!unopened) h+=envSec();
   if(unopened) h+=rvH;
@@ -938,6 +956,37 @@ function openReading(noteId,feel){
 // 中高生の「みんなの問い」（12-03 本人「問いを出す画面にもみんなの問いを見る画面がほしくて、その中ではAIの回答も見れるようにしていい」）
 // 返事の無い問いも並べる。3つずつ・ジャンルで絞る・引き直す（応える側の今日の問いと同じ形）。開くと人の返事が上、古典の言葉（AI）が下
 let tBrowse=null;
+// ---- ただ見る欄（12-04 本人「ただ見る欄も作りたい…問いを次々みたくなるような体験」）----
+// 1画面に1問。縦に送ると次の問い。7枚で区切る（終わりのない流れにしない・自動で進めない・数や連続で引っぱらない）
+// 並べ方: この訪問でまだ見ていない問い → となりと気持ちか分野が違う問い → はじめの5枚は人の返事つき
+let tWatch=null, watchT=null; const W_N=7;
+const wHas=q=>q.replies.some(r=>r.status==="live");
+function watchPick(first,skip){ const pool=tbCards(), seen=new Set(skip||[]), sh=shuffleSeed(pool,Math.floor(Math.random()*2**31)), out=[];
+  const f=first?pool.find(q=>q.id===first):null; if(f) out.push(f);
+  while(out.length<W_N){ const prev=out[out.length-1], used=new Set(out.map(q=>q.id)), cand=sh.filter(q=>!used.has(q.id)); if(!cand.length) break;
+    const sc=q=>(seen.has(q.id)?0:16)+(!prev||q.feel!==prev.feel||q.theme!==prev.theme?4:0)+(prev&&q.feel!==prev.feel&&q.theme!==prev.theme?1:0)+(out.length<5&&wHas(q)?2:0);
+    out.push(cand.map((q,i)=>[sc(q),i,q]).sort((a,b)=>b[0]-a[0]||a[1]-b[1])[0][2]); }
+  return out.map(q=>q.id); }
+function watchTop(i,n,end){ return '<div class="flowtop"><div class="steps" role="img" aria-label="'+n+'つのうち'+Math.min(i+1,n)+'つめ">'+Array.from({length:n},(_,k)=>'<i class="'+(k<=i?'on':'')+'"></i>').join("")+(end?'':'<span>'+(i+1)+'/'+n+'</span>')+'</div>'+(end?'':'<button type="button" class="quit" data-act="twClose">とじる</button>')+'</div>'; }
+function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id===id)).filter(Boolean), n=qs.length;
+  if(!n) return '<p style="margin:0"><button type="button" class="btn-link" data-act="twClose">← ノートにもどる</button></p><p class="help">'+(SV.loaded?'いま読める問いはありません。':'問いを読みこんでいます…')+'</p>';
+  let h='<div class="watch" id="watch" tabindex="0" role="region" aria-label="みんなの「なんで？」。1画面に1問。下へ送ると次の問い">';
+  h+=qs.map((q,i)=>{ const rs=q.replies.filter(r=>r.status==="live"), ai=aiOf(q), r=rs[0];
+    const lab=(rs.length?'返事':'')+(rs.length&&ai?'と':'')+(ai?'古典の言葉':'')+'を読む';
+    return '<section class="wcard" data-wid="'+q.id+'" aria-label="'+(i+1)+'つめの問い">'+watchTop(i,n,false)+'<div class="wbody"><div class="whead"><img class="wfeel" src="'+FEELS[q.feel].img+'" alt="'+FEELS[q.feel].name+'">'+
+      '<span class="meta">'+esc(q.theme||FEELS[q.feel].name)+'</span></div><h2 class="wq'+(q.text.length>44?' long':'')+'">'+esc(q.text)+'</h2>'+
+      (r?'<div class="other wpeek"><b>'+esc(r.from)+' の考え</b><span class="wtxt">'+esc(r.text)+'</span></div>':'<p class="help" style="margin:0">'+(ai?'古典の言葉（AI が選んだ）が並んでいる問い。':'まだだれも応えていない問い。')+'</p>')+'</div>'+
+      '<div class="wact">'+(rs.length||ai?'<button type="button" class="btn btn-secondary" data-next="'+q.id+'" data-nkind="teen" data-nfrom="watch">'+lab+'</button>':'')+'<button type="button" class="btn btn-secondary" data-act="twNext">つぎの問い ↓</button></div></section>'; }).join("");
+  // 区切りの1枚。止める側を先に、同じ大きさで置く
+  h+='<section class="wcard wend" aria-label="ひと区切り">'+watchTop(n,n,true)+'<div class="wbody"><img class="wfeel" src="'+MARK+'" alt=""><h2>ここで、ひと区切り。</h2>'+
+    '<div class="wact"><button type="button" class="btn btn-secondary" data-act="twClose">きょうはここまで</button><button type="button" class="btn btn-secondary" data-act="twMore">もう少し見る</button></div>'+softLine()+'</div></section>';
+  return h+'</div>'; }
+function watchSee(){ if(!tWatch) return; const id=tWatch.ids[tWatch.i], q=id&&S.questions.find(x=>x.id===id); if(q&&!tWatch.tr.includes(id)){ tWatch.tr.push(id); trk("question",q.id,q.theme,false); } }
+function watchSize(){ const el=$("#watch"); if(!el||!tWatch) return null; const nav=$("#bnav"), nh=nav&&!nav.hidden?nav.getBoundingClientRect().height:0;
+  el.style.height=Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-nh))+"px"; el.scrollTop=tWatch.i*el.clientHeight; return el; }
+function watchMount(){ window.scrollTo(0,0); const el=watchSize(); if(!el) return; watchSee();
+  el.addEventListener("scroll",()=>{ clearTimeout(watchT); watchT=setTimeout(()=>{ if(!tWatch) return; const i=Math.round(el.scrollTop/el.clientHeight); if(i!==tWatch.i){ tWatch.i=i; watchSee(); } },120); },{passive:true}); }
+window.addEventListener("resize",()=>{ if(tWatch&&$("#watch")) watchSize(); });
 const tbCards=()=>S.questions.filter(q=>q.status==="live"&&!q.mine);
 function tbPool(){ const g=tBrowse.genre||"", c=tbCards(); return g?c.filter(x=>x.theme===g):c; }
 function tbShown(){ const rank=q=>q.replies.some(r=>r.status==="live")?0:aiOf(q)?1:2, rec=tBrowse.recent;
@@ -970,7 +1019,7 @@ function nextCard(n,kind,lead){ if(!n) return '';
     '<span class="t">'+esc(n.q.text)+'</span><span class="go"><span>'+esc(nextMarks(n.q,kind))+'</span><b>'+(kind==="teen"?'読む':'考えてみる')+' →</b></span></button>'; }
 function teenBrowseView(){
   const gs=genresOf(tbCards()), shown=tbShown();
-  let h='<p style="margin:0"><button type="button" class="btn-link" data-act="tbClose">← ノートにもどる</button></p>';
+  let h='<p style="margin:0"><button type="button" class="btn-link" data-act="tbClose">'+(tWatch?'← 見ていた問いにもどる':'← ノートにもどる')+'</button></p>';
   h+='<section class="sec"><span class="eyebrow">みんなの「なんで？」</span><h2>ほかの人の問い</h2>'+
     (gs.length>1?'<div class="chips genres" role="group" aria-label="どのジャンルの問いを見る？">'+['',...gs].map(g=>'<button type="button" class="chip-btn" data-tgenre="'+esc(g)+'" aria-pressed="'+((tBrowse.genre||"")===g)+'">'+(g?esc(g):'ぜんぶ')+'</button>').join("")+'</div>':'');
   if(!shown.length) h+='<p class="help">'+(SV.loaded?'いま読める問いはありません。':'問いを読みこんでいます…')+'</p>';
@@ -1439,10 +1488,10 @@ function grabTeen(){ const t=S.tf;
 function updateCrisisSlot(text){ const slot=$("#crisisSlot"); if(!slot) return; const hit=shows(text); if(hit&&!slot.innerHTML) slot.innerHTML=crisisCard(); if(!hit&&slot.innerHTML) slot.innerHTML=""; const fs=$("#flowSoft"); if(fs) fs.hidden=hit; }
 document.addEventListener("click",e=>{
   const t=e.target.closest("button"); if(!t) return;
-  if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; tBrowse=null; }
+  if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; tBrowse=null; tWatch=null; }
   if(t.dataset.tgenre!=null){ tBrowse.pin=null; tBrowse.genre=t.dataset.tgenre; tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); return; }
   // 次の問い（読み終えた・書き終えた所の札、ノートと入口の札）。押した数は、読み終えた・書き終えた所の分だけ数える
-  if(t.dataset.next){ const id=t.dataset.next, q=S.questions.find(x=>x.id===id); if(!q) return; if(t.dataset.nfrom!=="home") count("next_tap");
+  if(t.dataset.next){ const id=t.dataset.next, q=S.questions.find(x=>x.id===id); if(!q) return; if(t.dataset.nfrom!=="home"&&t.dataset.nfrom!=="watch") count("next_tap");
     if(t.dataset.nkind==="adult"){ const c=adultCards(), i=c.findIndex(x=>x.id===id); if(i<0) return;
       aRun.end=null; aRun.prev=null; aRun.paused=false; aRun.homeNow=""; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; openOthers=false;
       trk("question",q.id,q.theme,false); save(); render(); window.scrollTo(0,0); return; }
@@ -1535,6 +1584,10 @@ document.addEventListener("click",e=>{
   if(act==="unfix"){ grabTeen(); s.sending=false; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="tbrowse"){ teenEnd=null; tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
   if(act==="tbClose"){ tBrowse=null; render(); window.scrollTo(0,0); }
+  if(act==="twatch"){ teenEnd=null; tBrowse=null; tWatch={ids:watchPick(t.dataset.wfirst||"",seenNow()),i:0,seen:[],tr:[]}; render(); }
+  if(act==="twClose"){ tWatch=null; render(); window.scrollTo(0,0); }
+  if(act==="twNext"){ const el=$("#watch"); if(el) el.scrollTo({top:(tWatch.i+1)*el.clientHeight,behavior:RM?"auto":"smooth"}); }
+  if(act==="twMore"){ tWatch.seen=[...new Set([...tWatch.seen,...tWatch.ids])]; tWatch.ids=watchPick("",[...tWatch.seen,...seenNow()]); tWatch.i=0; render(); }
   if(act==="askFromAdult"){ aRun.end=null; aRun.homeNow=""; S.entry="teen"; S.teenTab="feel"; S.tf=newTf("nande",true); WHAT=""; save(); render(); window.scrollTo(0,0); }
   if(act==="askFrom"){ tBrowse=null; S.teenTab="feel"; S.tf=newTf("nande",true); WHAT=""; save(); render(); window.scrollTo(0,0); }
   if(act==="tbShuffle"){ tBrowse.pin=null; tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
