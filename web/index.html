@@ -961,6 +961,7 @@ let tBrowse=null;
 // 並べ方: この訪問でまだ見ていない問い → となりと気持ちか分野が違う問い → はじめの5枚は人の返事つき
 let tWatch=null, watchT=null; const W_N=7;
 const wHas=q=>q.replies.some(r=>r.status==="live");
+const wBackHere=q=>!!tWatch&&tWatch.ids[tWatch.i]===q.id;
 function watchPick(first,skip){ const pool=tbCards(), seen=new Set(skip||[]), sh=shuffleSeed(pool,Math.floor(Math.random()*2**31)), out=[];
   const f=first?pool.find(q=>q.id===first):null; if(f) out.push(f);
   while(out.length<W_N){ const prev=out[out.length-1], used=new Set(out.map(q=>q.id)), cand=sh.filter(q=>!used.has(q.id)); if(!cand.length) break;
@@ -1035,7 +1036,7 @@ function teenBrowseView(){
           :'<div class="row"><button type="button" class="btn btn-primary" data-tbown="'+q.id+'">この問いで思ったことをノートに残す</button></div>')+
         // 読み終えたところに、次の問いを1つ（問いの1文で）。止める側（とじる）は、進む側と同じ大きさのボタンにする
         nextCard(nextPick(q,tbCards(),{rich:teenRich,skip:tBrowse.open}),"teen","次に読むなら")+
-        '<div class="row"><button type="button" class="btn btn-secondary" data-tbopen="'+q.id+'">とじる</button></div>':'')+'</div>'; }).join("")+'</div>';
+        '<div class="row">'+(wBackHere(q)?'<button type="button" class="btn btn-secondary" data-act="tbClose">見ていた問いにもどる</button>':'<button type="button" class="btn btn-secondary" data-tbopen="'+q.id+'">とじる</button>')+'</div>':'')+'</div>'; }).join("")+'</div>';
   // 1問を開いて読んでいるあいだは、一覧の道具（引き直し・自分の問いを出す）を出さない。読み終えた所の次の一歩を2つ（残す・次の問い）に収める。とじると戻る
   const reading=shown.some(q=>tBrowse.open.includes(q.id));
   if(!reading&&tbPool().length>shown.length) h+='<button type="button" class="btn btn-secondary reshuffle" data-act="tbShuffle">↻ べつの問いを見る</button>';
