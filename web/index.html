@@ -248,6 +248,7 @@ textarea.box{min-height:88px;line-height:1.7}
 /* AI の視点（12-03 棚の作り: 古典の言葉が主役。人ごとに左の色を決める） */
 .aiv-box{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .aiv-top{margin:0;font-size:.85rem;overflow-wrap:anywhere}
+.aiv-bridge{margin:6px 0 0;font-size:.85rem;font-weight:700;color:var(--c);overflow-wrap:anywhere}
 .aiv-top b{font-family:var(--heading);margin-right:6px;color:var(--muted);font-size:.78rem}
 .aiv{--c:var(--blue);background:var(--white);border:1px solid var(--border);border-left:4px solid var(--c);border-radius:12px;padding:10px 12px;font-size:.9rem;overflow-wrap:anywhere}
 .aiv-who{display:inline-block;font-size:.78rem;font-family:var(--heading);color:var(--white);background:var(--c);border-radius:999px;padding:1px 10px}
@@ -538,7 +539,7 @@ const faceImg=(k,sz)=>FACES.has(k)?'<img class="aiv-face" src="assets/faces/'+k+
 // かみ砕き（12-05 本人「内容の翻訳というかかみ砕いたＡＩ説明は基本的にいれるようにして」）: いつも開いて出す。古文の言い換えは、かみ砕きがあれば畳む
 function aiBlock(v,opt){ opt=opt||{};
   const hasEn=v.voices.some(x=>x.plain_label==="AI の訳"&&x.plain);
-  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+'わかれ目・かみ砕き・言い換え・応え・問い返しは AI が書き、似顔絵も AI が描いています。</p>'+
+  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+(v.mode==="partial"?'頭の一言・':'わかれ目・')+'かみ砕き・言い換え・応え・問い返しは AI が書き、似顔絵も AI が描いています。</p>'+
     (v.axis?'<p class="aiv-top"><b>わかれ目（AI）</b>'+esc(v.axis)+'</p>':'')+
     v.voices.map(x=>{ const en=x.plain_label==="AI の訳"&&!!x.plain, oldPlain=!en&&!!x.plain, foldPlain=oldPlain&&!!x.easy;
       const more=(foldPlain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':'')+(x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
@@ -546,6 +547,7 @@ function aiBlock(v,opt){ opt=opt||{};
         (x.scene?'<p class="aiv-scene"><span class="aiv-label">どんな場面の言葉か（AI）</span>'+esc(x.scene)+'</p>':'')+
         (en?'<details><summary>英語の本の言葉</summary><blockquote lang="en">'+esc(x.text)+'</blockquote></details>':'');
       return '<div class="aiv" style="--c:'+(AIC[x.key]||"var(--blue)")+'"><div class="aiv-head">'+faceImg(x.key)+'<span class="aiv-who">'+esc(x.name)+'</span>'+(en?' <span class="aiv-label">AI の訳</span>':'')+'</div>'+
+        (x.bridge?'<p class="aiv-bridge">'+esc(x.bridge)+'</p>':'')+
         (en ? '<p class="aiv-q">「'+esc(x.plain)+'」</p>'
           : '<p class="aiv-q">「'+esc(x.text)+'」</p>'+(oldPlain&&!foldPlain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':''))+
         (x.easy?'<p class="aiv-easy"><span class="aiv-label">AI のかみ砕き</span>'+esc(x.easy)+'</p>':'')+
@@ -893,7 +895,7 @@ function classicFeat(){ const qs=tbCards().filter(q=>aiOf(q)); if(!qs.length) re
   const q=qs[Math.floor(dayStart(Date.now())/864e5)%qs.length], ai=aiOf(q);
   return '<section class="sec feat-classic"><span class="eyebrow">古典の言葉（AI が選んだ）</span>'+
     '<button type="button" class="choice" data-tbfeat="'+q.id+'"><div><span class="feat-faces">'+ai.voices.map(v=>faceImg(v.key,40)).join("")+'</span><b>「'+esc(q.text)+'」</b>'+
-    '<span>'+esc(ai.voices.map(v=>v.name).join("・"))+'の言葉</span>'+(ai.axis?'<span>わかれ目（AI）: '+esc(ai.axis)+'</span>':'')+'</div></button>'+
+    '<span>'+esc(ai.voices.map(v=>v.name).join("・"))+'の言葉</span>'+(ai.axis?'<span>わかれ目（AI）: '+esc(ai.axis)+'</span>':ai.voices[0].bridge?'<span>'+esc(ai.voices[0].bridge)+'</span>':'')+'</div></button>'+
     (qs.length>1?'<p class="help" style="margin:0">ほかに '+(qs.length-1)+' 問。「みんなの「なんで？」を見る」の先頭に並びます。</p>':'')+'</section>'; }
 function teenBrowseView(){
   const gs=genresOf(tbCards()), shown=tbShown();
