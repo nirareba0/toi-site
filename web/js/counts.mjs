@@ -6,7 +6,7 @@
 // 出来事の名前は supabase/next-counts.sql の toi_next_count_events と同じ（web/tests/counts.test.mjs が突き合わせる）。
 
 export const EVENTS = ['open', 'q_open', 'view', 'more', 'q2', 'q3', 'cross', 'next_tap', 'note_after', 'ask_after',
-  'think', 'ask', 'reply', 'stop', 'back7', 'notify', 'standalone', 'push_ok', 'read_end'];
+  'think', 'ask', 'reply', 'stop', 'back7', 'notify', 'standalone', 'push_ok', 'read_end', 'read3'];
 
 const KEY = 'toi.counts', LAST = 'toi.lastDay', OFF = 'toi.nocount';
 const pad = (n) => String(n).padStart(2, '0');
@@ -25,7 +25,7 @@ const set = (st, k, v) => { try { st.setItem(k, v); } catch (e) { /* 保存で�
  */
 export function makeTracker({ send, session, local, now = () => Date.now(), side = () => '', src = () => '', arms = () => [] }) {
   let st; try { st = JSON.parse(get(session, KEY)) || {}; } catch (e) { st = {}; }
-  st.sent = st.sent || {}; st.qs = st.qs || []; st.themes = st.themes || [];
+  st.sent = st.sent || {}; st.qs = st.qs || []; st.themes = st.themes || []; st.rd = st.rd || [];
   const persist = () => set(session, KEY, JSON.stringify(st));
   const off = () => get(local, OFF) === '1';
   const fire = (args) => { try { const p = send(...args); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 数えられなくても、画面は止めない */ } };
@@ -55,8 +55,11 @@ export function makeTracker({ send, session, local, now = () => Date.now(), side
       if (st.qs.length >= 2) hit('q2'); if (st.qs.length >= 3) hit('q3');
       if (st.themes.length >= 2) hit('cross');
     },
-    /** 人の問いを1つ、返事まで読み切った（web/js/reads.mjs が決める）。送るのは「読み切った」の +1 だけで、どの問いかは送らない */
-    readEnd() { hit('read_end'); },
+    /** 人の問いを1つ、返事まで読み切った（決めるのは index.html の gotRead）。この訪問で3つ読み切ったら read3 も。送るのは +1 だけで、どの問いかは送らない */
+    readEnd(id) {
+      if (id && !st.rd.includes(id)) { st.rd.push(id); persist(); }
+      hit('read_end'); if (st.rd.length >= 3) hit('read3');
+    },
     /** この訪問で、人の問いを読んだか */
     hasRead: () => st.qs.length > 0,
     /** この訪問で開いた問い（次に出す問いから外すため。送らない） */
@@ -74,6 +77,7 @@ export const MIN_DENOM = 20;   // 分母がこれより少ない日・期間は�
 export const INDICATORS = [
   { key: 'view',  label: '見方に触れた',           num: ['view'],                    den: 'q_open' },
   { key: 'read',  label: '1問を読み切った',        num: ['read_end'],                den: 'q_open' },
+  { key: 'read3', label: '3問を読み切った',        num: ['read3'],                   den: 'q_open' },
   { key: 'next',  label: '次の問いへ進んだ',       num: ['q2'],                      den: 'q_open' },
   { key: 'deep',  label: '3つ目まで進んだ',        num: ['q3'],                      den: 'q_open' },
   { key: 'cross', label: '分野をまたいだ',         num: ['cross'],                   den: 'q_open' },

@@ -17,7 +17,7 @@ import { readPlans, judge } from '../web/js/experiments.mjs';
 const LABEL = { open: '開いた', q_open: '人の問いを開いた', view: '返事・古典の言葉が出た', more: '応えと出どころを開いた', q2: '2つ目の問いへ', q3: '3つ目の問いへ',
   cross: '違う分野の問いへ', next_tap: '「次の問い」を押した', note_after: '読んだあとノートに残した', ask_after: '読んだあと自分の問いを出した',
   think: '考えはじめた', ask: '問いを出した', reply: '返事を出した', stop: '「きょうはここまで」', back7: '7日以内にまた開いた',
-  notify: '「知らせを受け取る」を開いた', standalone: 'ホーム画面のアイコンから開いた', push_ok: '通知を許可した', read_end: '1問を返事まで読み切った' };
+  notify: '「知らせを受け取る」を開いた', standalone: 'ホーム画面のアイコンから開いた', push_ok: '通知を許可した', read_end: '1問を返事まで読み切った', read3: '3問を返事まで読み切った' };
 
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 1000) / 10}%`);
 
@@ -29,7 +29,7 @@ export function formatExperiments(data, plans = []) {
     out.push('', `施策 ${e.id}（${e.active ? '動いている' : '止めた'}・${e.started || '—'} から${e.ends ? ` ${e.ends} まで` : ''}）`);
     for (const arm of e.arms) {
       const t = totals(rows, (r) => r.arm === `${e.id}:${arm}`);
-      out.push(`  群 ${arm}: 開いた ${t.open || 0}・問いを開いた ${t.q_open || 0}・読み切った ${t.read_end || 0}・2つ目へ ${t.q2 || 0}・3つ目へ ${t.q3 || 0}・区切って終えた ${t.stop || 0}・7日以内にまた ${t.back7 || 0}`);
+      out.push(`  群 ${arm}: 開いた ${t.open || 0}・問いを開いた ${t.q_open || 0}・読み切った ${t.read_end || 0}・3問読み切った ${t.read3 || 0}・2つ目へ ${t.q2 || 0}・3つ目へ ${t.q3 || 0}・区切って終えた ${t.stop || 0}・7日以内にまた ${t.back7 || 0}`);
     }
     if (!plan) { out.push('  （台帳にこの施策の線が無い。--plan で台帳を渡すと判定する）'); continue; }
     const j = judge(rows, plan);

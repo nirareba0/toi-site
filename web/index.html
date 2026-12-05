@@ -579,7 +579,8 @@ async function loadCounts(){
     trkQ.splice(0).forEach(([fn,a])=>{ try{ TRK[fn].apply(TRK,a); }catch(e){} });
   }catch(e){} }
 // 読み切った: 問いの1文と、返事（と古典の言葉）の終わりまでが画面に出ていた。はじめてなら端末に覚え、「読み切った」を +1（その訪問で1回）
-function gotRead(id){ if(!id||S.entry==="staff"||!RDM||!LS) return; if(RDM.markRead(LS,id)){ trk("readEnd"); rrRefresh(); } }
+// 「読み切った」の数は、前に読んだ問いでも、この訪問で読み切ればその訪問の分に入る（3つ目で read3）
+function gotRead(id){ if(!id||S.entry==="staff"||!RDM||!LS) return; trk("readEnd",id); if(RDM.markRead(LS,id)) rrRefresh(); }
 // 出ている読了率の1行を、その場で書き換える（見る欄は描き直さずに送るので、区切りの1枚の数が古くならないように）
 function rrRefresh(){ if(!inArm("rr1","show")) return; const r=RDM.readRate(LS,tbCards().map(q=>q.id)); document.querySelectorAll(".rrate[data-rr]").forEach(el=>{ el.textContent=RDM.rateText(r,el.dataset.rr); }); }
 // 開いて読む画面: 返事の終わりの印（data-rd）が1秒見えていたら読み切った
@@ -1007,7 +1008,7 @@ function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id==
       '<div class="wact">'+(rs.length||ai?'<button type="button" class="btn btn-secondary" data-next="'+q.id+'" data-nkind="teen" data-nfrom="watch">'+lab+'</button>':'')+'<button type="button" class="btn btn-secondary" data-act="twNext">つぎの問い ↓</button></div></section>'; }).join("");
   // 区切りの1枚。止める側を先に、同じ大きさで置く
   h+='<section class="wcard wend" aria-label="ひと区切り">'+watchTop(n,n,true)+'<div class="wbody"><img class="wfeel" src="'+MARK+'" alt=""><h2>ここで、ひと区切り。</h2>'+rrLine("end")+
-    '<div class="wact"><button type="button" class="btn btn-secondary" data-act="twClose">きょうはここまで</button><button type="button" class="btn btn-secondary" data-act="twMore">もう少し見る</button></div>'+softLine()+'</div></section>';
+    '<div class="wact"><button type="button" class="btn btn-secondary" data-act="twClose" data-wend="1">きょうはここまで</button><button type="button" class="btn btn-secondary" data-act="twMore">もう少し見る</button></div>'+softLine()+'</div></section>';
   return h+'</div>'; }
 function watchSee(){ if(!tWatch) return; const id=tWatch.ids[tWatch.i], q=id&&S.questions.find(x=>x.id===id); if(q&&!tWatch.tr.includes(id)){ tWatch.tr.push(id); trk("question",q.id,q.theme,false); }
   clearTimeout(watchRd); if(q) watchRd=setTimeout(()=>watchRead(q),2500); }
@@ -1630,7 +1631,8 @@ document.addEventListener("click",e=>{
   if(act==="tbrowse"){ teenEnd=null; tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
   if(act==="tbClose"){ tBrowse=null; render(); window.scrollTo(0,0); }
   if(act==="twatch"){ teenEnd=null; tBrowse=null; tWatch={ids:watchPick(t.dataset.wfirst||"",seenNow()),i:0,seen:[],tr:[]}; render(); }
-  if(act==="twClose"){ tWatch=null; render(); window.scrollTo(0,0); }
+  // 区切りの1枚の「きょうはここまで」は、自分で区切って終えた（stop）。上の「とじる」は数えない
+  if(act==="twClose"){ if(t.dataset.wend) count("stop"); tWatch=null; render(); window.scrollTo(0,0); }
   if(act==="twPrev"){ const el=$("#watch"); if(el) el.scrollTo({top:Math.max(0,tWatch.i-1)*el.clientHeight,behavior:RM?"auto":"smooth"}); }
   if(act==="twNext"){ const el=$("#watch"); if(el) el.scrollTo({top:(tWatch.i+1)*el.clientHeight,behavior:RM?"auto":"smooth"}); }
   if(act==="twMore"){ tWatch.seen=[...new Set([...tWatch.seen,...tWatch.ids])]; tWatch.ids=watchPick("",[...tWatch.seen,...seenNow()]); tWatch.i=0; render(); }

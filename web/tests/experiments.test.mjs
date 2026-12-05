@@ -56,6 +56,20 @@ test("群つきの数: 群の外の +1 は今までどおり。群の +1 は名�
   assert.deepEqual(sent2, [["open", "", ""]], "群が読めなくても、群の外の数は送る");
 });
 
+test("読み切った: その訪問で3つ目を読み切ったら read3。同じ問いを2回読んでも1つ", () => {
+  const sent = []; const t = makeTracker({ send: (e) => { sent.push(e); }, session: store(), local: store() });
+  t.readEnd("a"); t.readEnd("a"); t.readEnd("b");
+  assert.deepEqual(sent, ["read_end"]);
+  t.readEnd("c"); t.readEnd("d");
+  assert.deepEqual(sent, ["read_end", "read3"]);
+});
+
+test("区切りの1枚の「きょうはここまで」だけが stop（上の「とじる」は数えない）", () => {
+  const html = read("web/index.html");
+  assert.ok(html.includes('data-act="twClose" data-wend="1">きょうはここまで'));
+  assert.ok(html.includes('if(t.dataset.wend) count("stop")'));
+});
+
 test("全体の数に、群つきの行を足さない", () => {
   const rows = [{ event: "q_open", arm: "", n: 40 }, { event: "q_open", arm: "rr1:show", n: 20 }, { event: "read_end", arm: "", n: 10 }, { event: "read_end", arm: "rr1:show", n: 6 }];
   assert.equal(totals(rows).q_open, 40);

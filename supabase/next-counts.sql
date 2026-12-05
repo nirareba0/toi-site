@@ -47,11 +47,11 @@ alter table next_experiments enable row level security;
 revoke all on next_experiments from anon, authenticated;
 
 -- 受ける出来事の名前（増やすときはここと web/js/counts.mjs の EVENTS の両方。web/tests/counts.test.mjs が突き合わせる）
---   read_end（12-05）: 問いを1つ、返事まで読み切った（その訪問で1回）
+--   read_end（12-05）: 問いを1つ、返事まで読み切った（その訪問で1回）。read3: その訪問で3つ読み切った
 create or replace function toi_next_count_events() returns text[]
 language sql immutable as $$
   select array['open','q_open','view','more','q2','q3','cross','next_tap','note_after','ask_after',
-               'think','ask','reply','stop','back7','notify','standalone','push_ok','read_end'];
+               'think','ask','reply','stop','back7','notify','standalone','push_ok','read_end','read3'];
 $$;
 
 -- +1 する。知らない名前・上限を超えた分は黙って捨てる（false を返すだけ。画面は結果を見ない）
