@@ -537,7 +537,7 @@ const faceImg=(k,sz)=>FACES.has(k)?'<img class="aiv-face" src="assets/faces/'+k+
 // かみ砕き（12-05 本人「内容の翻訳というかかみ砕いたＡＩ説明は基本的にいれるようにして」）: いつも開いて出す。古文の言い換えは、かみ砕きがあれば畳む
 function aiBlock(v,opt){ opt=opt||{};
   const hasEn=v.voices.some(x=>x.plain_label==="AI の訳"&&x.plain);
-  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+'わかれ目・かみ砕き・言い換え・応え・問い返しと、似顔絵も AI が書いています。</p>'+
+  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+'わかれ目・かみ砕き・言い換え・応え・問い返しは AI が書き、似顔絵も AI が描いています。</p>'+
     (v.axis?'<p class="aiv-top"><b>わかれ目（AI）</b>'+esc(v.axis)+'</p>':'')+
     v.voices.map(x=>{ const en=x.plain_label==="AI の訳"&&!!x.plain, oldPlain=!en&&!!x.plain, foldPlain=oldPlain&&!!x.easy;
       const more=(foldPlain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':'')+(x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
