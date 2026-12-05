@@ -247,6 +247,12 @@ textarea.box{min-height:88px;line-height:1.7}
 .other b{display:block;font-size:.78rem;color:var(--blue);font-family:var(--heading)}
 /* AI の視点（12-03 棚の作り: 古典の言葉が主役。人ごとに左の色を決める） */
 .aiv-box{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+/* 話の入り口（応える大人の画面だけ・12-05） */
+.tp{border-left:4px solid var(--blue);padding:10px 12px;background:#fff;border-radius:12px}
+.tp-list{list-style:none;margin:6px 0 8px;padding:0;display:flex;flex-direction:column;gap:10px}
+.tp-list li{overflow-wrap:anywhere}
+.tp-list b{display:block;font-family:var(--heading);font-size:1rem;line-height:1.5}
+.tp-list span{display:block;font-size:.85rem;color:var(--muted);line-height:1.6}
 .aiv-top{margin:0;font-size:.85rem;overflow-wrap:anywhere}
 .aiv-bridge{margin:6px 0 0;font-size:.85rem;font-weight:700;color:var(--c);overflow-wrap:anywhere}
 .aiv-top b{font-family:var(--heading);margin-right:6px;color:var(--muted);font-size:.78rem}
@@ -528,6 +534,16 @@ async function refresh(){
 const PV={items:{}};
 async function loadAI(){ try{ const r=await fetch("data/perspectives.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.v===2&&j.items&&typeof j.items==="object"){ PV.items=j.items; return true; } }catch(e){} return false; }
 const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.voices.length?v:null; };
+// 話の入り口（12-05 本人「どこをポイントにして話す？という問いの再定義があってもいいかもね」→ 出す画面は「Ａで」＝応える大人の画面だけ）
+// 古典の言葉が付かない問いに、AI が問いの言葉から書いた小さい問い2〜3つ。中身は data/talk-points.json（運営の PC の scripts/ai-perspectives/reframe.mjs）。
+// 中高生の画面には出さない。古典の言葉がある問いでは出さない。読めなくても画面は前のまま
+const TP={items:{}};
+async function loadTP(){ try{ const r=await fetch("data/talk-points.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.v===1&&j.items&&typeof j.items==="object"){ TP.items=j.items; return true; } }catch(e){} return false; }
+const tpOf=q=>{ const v=q&&!aiOf(q)&&TP.items[q.id]; return v&&Array.isArray(v.points)&&v.points.length>=2?v.points:null; };
+function tpBlock(q){ const ps=tpOf(q); if(!ps) return '';
+  return '<div class="sec tp"><span class="eyebrow">どこをポイントにして話す？</span>'+
+    '<ul class="tp-list">'+ps.map(p=>'<li><b>'+esc(p.point)+'</b><span>'+esc(p.opens)+'</span></li>').join("")+'</ul>'+
+    '<p class="aiv-note">問いの言葉から AI が書いた、話の入り口の例です。1つから話しても、ぜんぶ使わなくてもかまいません。中高生の画面には出ません。</p></div>'; }
 // 人ごとの色（問いが変わっても同じ人は同じ色）
 const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585",nietzsche:"#3a5bab",socrates:"#2f8a5c",christ:"#8c4f80",miki:"#55803a",kenji:"#c1622f",marcus:"#5f6670"};
 // 12-03 Fable のレビュー 直し1: 最初は「名前・言葉・問い返し」だけ。AI の応え・出典・場面・英語は「応えと出どころを読む」に畳む
@@ -1139,6 +1155,7 @@ function adultView(){
   if(aRun.homeNow==="save") h+=homeCard("save");
   // 応える側では、AI の視点は書いたあとに見せる（書く前に古典を読むと「これ以上言えない」になる・12-03 本人「おすすめでいいよ」）。人の考えは「先に読む」で畳む
   const ai=aiOf(q);
+  h+=tpBlock(q);
   if(others.length) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'ほかの人の考えを閉じる':'ほかの人の考えを先に読む（'+others.length+'人）')+'</button>'+(openOthers?'<div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+'<p class="help">先に読んでも、読まずに考えてもいい。ちがう考えが並ぶほど、問いを出した人が自分で選べます。</p></div>';
   else h+='<p class="help">まだだれも考えていない問いです。最初の1人になれます。</p>';
   h+=nudgeLine(ai);
@@ -1472,6 +1489,7 @@ window.addEventListener("hashchange",()=>location.reload());
   HASH=await clientHash();
   if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
   loadAI().then(ok=>{ if(ok&&!$("#layer").innerHTML) render(); });
+  loadTP().then(ok=>{ if(ok&&!$("#layer").innerHTML) render(); });
   await refresh();
   // #question/<id>: 自分の問いならノート、大人として読める問いならその問いを開く（無ければ一覧のまま）
   if(PICK){ const mineQ=S.questions.find(q=>q.id===PICK&&q.mine);
