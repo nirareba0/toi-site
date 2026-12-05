@@ -177,9 +177,9 @@ textarea.box{min-height:88px;line-height:1.7}
 .softline{font-size:.85rem;color:var(--muted)}
 .choice{display:flex;gap:12px;align-items:center;text-align:left;background:var(--white);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%}
 .choice:hover{border-color:var(--blue)}
-.aiv-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aiv-face{width:40px;height:40px;flex:none;border-radius:50%}
+.aiv-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aiv-face{width:48px;height:48px;flex:none;border-radius:50%}
 .aiv-easy{margin:6px 0 0;padding:10px 12px;border-radius:12px;background:#fff8e6;border:1px solid #f0dcaa;font-size:.95rem;line-height:1.7}
-.feat-faces{display:flex;gap:4px;margin-bottom:6px}.feat-faces .aiv-face{width:36px;height:36px}
+.feat-faces{display:flex;gap:4px;margin-bottom:6px}.feat-faces .aiv-face{width:40px;height:40px}
 .feat-classic{gap:8px}.feat-classic .choice{border-left:4px solid #b07a12;align-items:flex-start}.feat-classic .choice b{font-size:1.05rem;display:block}.feat-classic .choice span{display:block;margin-top:4px}
 .choice img{width:40px;height:40px;flex:none}
 .choice b{font-family:var(--heading);display:block}
@@ -531,9 +531,10 @@ const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.
 const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585",nietzsche:"#3a5bab",socrates:"#2f8a5c",christ:"#8c4f80",miki:"#55803a",kenji:"#c1622f",marcus:"#5f6670"};
 // 12-03 Fable のレビュー 直し1: 最初は「名前・言葉・問い返し」だけ。AI の応え・出典・場面・英語は「応えと出どころを読む」に畳む
 // opt.adult: 応える側（大人）の画面。問い返しは中高生あてなので札を「中高生への問い返し」にする
-// 似顔絵（12-05 本人「偉人とかだったら肖像画か似顔絵をいれてポップな感じにしよう」）: AI が描いた平たい絵。assets/faces/<key>.svg
+// 似顔絵（12-05 本人「偉人とかだったら肖像画か似顔絵をいれてポップな感じにしよう」→「簡素すぎる…愛着湧くようなキャラクターに」）:
+// 画像生成（Flow・Nano Banana Pro）で8人を1枚に描き、丸く切り抜いた。assets/faces/<key>.webp（144px）
 const FACES=new Set(["buddha","kenko","confucius","soseki","nietzsche","socrates","miki","kenji"]);
-const faceImg=(k,sz)=>FACES.has(k)?'<img class="aiv-face" src="assets/faces/'+k+'.svg" alt="" width="'+(sz||40)+'" height="'+(sz||40)+'">':'';
+const faceImg=(k,sz)=>FACES.has(k)?'<img class="aiv-face" src="assets/faces/'+k+'.webp" alt="" width="'+(sz||48)+'" height="'+(sz||48)+'" loading="lazy">':'';
 // かみ砕き（12-05 本人「内容の翻訳というかかみ砕いたＡＩ説明は基本的にいれるようにして」）: いつも開いて出す。古文の言い換えは、かみ砕きがあれば畳む
 function aiBlock(v,opt){ opt=opt||{};
   const hasEn=v.voices.some(x=>x.plain_label==="AI の訳"&&x.plain);
@@ -891,7 +892,7 @@ function tbShown(){ const rank=q=>aiOf(q)?0:q.replies.some(r=>r.status==="live")
 function classicFeat(){ const qs=tbCards().filter(q=>aiOf(q)); if(!qs.length) return '';
   const q=qs[Math.floor(dayStart(Date.now())/864e5)%qs.length], ai=aiOf(q);
   return '<section class="sec feat-classic"><span class="eyebrow">古典の言葉（AI が選んだ）</span>'+
-    '<button type="button" class="choice" data-tbfeat="'+q.id+'"><div><span class="feat-faces">'+ai.voices.map(v=>faceImg(v.key,36)).join("")+'</span><b>「'+esc(q.text)+'」</b>'+
+    '<button type="button" class="choice" data-tbfeat="'+q.id+'"><div><span class="feat-faces">'+ai.voices.map(v=>faceImg(v.key,40)).join("")+'</span><b>「'+esc(q.text)+'」</b>'+
     '<span>'+esc(ai.voices.map(v=>v.name).join("・"))+'の言葉</span>'+(ai.axis?'<span>わかれ目（AI）: '+esc(ai.axis)+'</span>':'')+'</div></button>'+
     (qs.length>1?'<p class="help" style="margin:0">ほかに '+(qs.length-1)+' 問。「みんなの「なんで？」を見る」の先頭に並びます。</p>':'')+'</section>'; }
 function teenBrowseView(){
