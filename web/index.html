@@ -177,6 +177,7 @@ textarea.box{min-height:88px;line-height:1.7}
 .softline{font-size:.85rem;color:var(--muted)}
 .choice{display:flex;gap:12px;align-items:center;text-align:left;background:var(--white);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%}
 .choice:hover{border-color:var(--blue)}
+.feat-classic{gap:8px}.feat-classic .choice{border-left:4px solid #b07a12;align-items:flex-start}.feat-classic .choice b{font-size:1.05rem;display:block}.feat-classic .choice span{display:block;margin-top:4px}
 .choice img{width:40px;height:40px;flex:none}
 .choice b{font-family:var(--heading);display:block}
 .choice span{font-size:.82rem;color:var(--muted)}
@@ -693,6 +694,7 @@ function teenHome(){
   if(!unopened) h+=rvH;
   else if(envs.length){ h+=envSec(); }
   h+='<button type="button" class="cta" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><div><b>気持ちから始める（3分）</b><span>気持ちを選ぶ → 「なんで？」にする → 自分で答える</span></div></button>';
+  h+=classicFeat();
   h+='<button type="button" class="choice" data-act="tbrowse"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span>ほかの人の問いと、応える人の返事・古典の言葉（AI）</span></div></button>';
   if(envs.length&&!unopened) h+=envSec();
   if(unopened) h+=rvH;
@@ -746,6 +748,8 @@ function teenFlow(){
     h+='<h2 class="stephead" id="stepTitle" tabindex="-1">いま、どんな気持ち？</h2>'+(S.metrics.teenFirst?'':'<p class="lead-in">気持ちを1つ選んで、3分で「なんで？」にして、自分で答えてみる。名前はいらない。</p>');
     h+='<div class="feels" role="group" aria-label="気持ち">'+FEEL_KEYS.map(k=>'<button type="button" class="feel" data-feel="'+k+'"><img src="'+FEELS[k].img+'" alt=""><span>'+FEELS[k].name+'</span><small>'+FEELS[k].sub+'</small></button>').join("")+'</div>';
     if(S.metrics.teenFirst) h+='<p class="help">1つだけ選ぶ。押したら進みます。</p>';
+    // 初めての人はホームを通らないので、最初の画面の下にも古典の札（12-05 本人「回答の目玉として」）
+    else h+=classicFeat();
     h+='<details class="why"><summary>なんでこれやるの？</summary>気持ちに名前をつけると、少し落ちつくことがあります。</details>';
   }
   if(t.step===2){
@@ -868,9 +872,20 @@ function openReading(noteId,feel){
 let tBrowse=null;
 const tbCards=()=>S.questions.filter(q=>q.status==="live"&&!q.mine);
 function tbPool(){ const g=tBrowse.genre||"", c=tbCards(); return g?c.filter(x=>x.theme===g):c; }
-function tbShown(){ const rank=q=>q.replies.some(r=>r.status==="live")?0:aiOf(q)?1:2, rec=tBrowse.recent;
-  // 人の返事がある問い → 古典の言葉だけの問い → まだ何も無い問い（Fable 12-03 直し1）。さっき見せた問いは後ろへ
-  return shuffleSeed(tbPool(),tBrowse.seed).map(q=>[(rec.includes(q.id)?3:0)+rank(q),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,3); }
+function tbShown(){ const rank=q=>aiOf(q)?0:q.replies.some(r=>r.status==="live")?1:2, rec=tBrowse.recent;
+  // 古典の言葉がある問い → 人の返事がある問い → まだ何も無い問い。さっき見せた問いは後ろへ
+  // （12-03 は人の返事を先にしていた〔Fable 直し1・AI の【仮】〕。12-05 本人「回答の目玉として」で古典を先に）
+  // ホームの古典の札から来たとき（pin）は、その問いを先頭に開いて出す
+  const pin=tBrowse.pin?tbPool().find(q=>q.id===tBrowse.pin):null;
+  return [...(pin?[pin]:[]),...shuffleSeed(tbPool().filter(q=>q!==pin),tBrowse.seed).map(q=>[(rec.includes(q.id)?3:0)+rank(q),q]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])].slice(0,3); }
+// ホームの古典の札（12-05 本人「これらは本番に出して、回答の目玉として確認できるようにして」）。
+// 古典の言葉が付いた問いを1つ、日ごとに替えて出す。押すとその問いを開いた「みんなの問い」へ
+function classicFeat(){ const qs=tbCards().filter(q=>aiOf(q)); if(!qs.length) return '';
+  const q=qs[Math.floor(dayStart(Date.now())/864e5)%qs.length], ai=aiOf(q);
+  return '<section class="sec feat-classic"><span class="eyebrow">古典の言葉（AI が選んだ）</span>'+
+    '<button type="button" class="choice" data-tbfeat="'+q.id+'"><div><b>「'+esc(q.text)+'」</b>'+
+    '<span>'+esc(ai.voices.map(v=>v.name).join("・"))+'の言葉</span>'+(ai.axis?'<span>わかれ目（AI）: '+esc(ai.axis)+'</span>':'')+'</div></button>'+
+    (qs.length>1?'<p class="help" style="margin:0">ほかに '+(qs.length-1)+' 問。「みんなの「なんで？」を見る」の先頭に並びます。</p>':'')+'</section>'; }
 function teenBrowseView(){
   const gs=genresOf(tbCards()), shown=tbShown();
   let h='<p style="margin:0"><button type="button" class="btn-link" data-act="tbClose">← ノートにもどる</button></p>';
@@ -1324,8 +1339,9 @@ function updateCrisisSlot(text){ const slot=$("#crisisSlot"); if(!slot) return; 
 document.addEventListener("click",e=>{
   const t=e.target.closest("button"); if(!t) return;
   if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; tBrowse=null; }
-  if(t.dataset.tgenre!=null){ tBrowse.genre=t.dataset.tgenre; tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); return; }
+  if(t.dataset.tgenre!=null){ tBrowse.pin=null; tBrowse.genre=t.dataset.tgenre; tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); return; }
   if(t.dataset.tbown){ tbOwnSheet(t.dataset.tbown); return; }
+  if(t.dataset.tbfeat){ const id=t.dataset.tbfeat; teenEnd=null; S.teenTab="home"; save(); tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[id],pin:id}; render(); window.scrollTo(0,0); return; }
   // とじたら、その問いの頭へ戻す（下の「とじる」で3画面ぶん上へ飛ばないように）
   if(t.dataset.tbopen){ const id=t.dataset.tbopen, i=tBrowse.open.indexOf(id); if(i<0) tBrowse.open.push(id); else tBrowse.open.splice(i,1); render();
     if(i>=0){ const c=document.getElementById("tbq-"+id); if(c&&c.getBoundingClientRect().top<0) c.scrollIntoView({block:"start"}); } return; }
@@ -1407,7 +1423,7 @@ document.addEventListener("click",e=>{
   if(act==="unfix"){ grabTeen(); s.sending=false; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="tbrowse"){ teenEnd=null; tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
   if(act==="tbClose"){ tBrowse=null; render(); window.scrollTo(0,0); }
-  if(act==="tbShuffle"){ tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
+  if(act==="tbShuffle"){ tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.pin=null; tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
   if(act==="toggleOthers"){ openOthers=!openOthers; render(); }
   if(act==="toTeen"){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); save(); render(); window.scrollTo(0,0); }
   if(act==="landgo"){ S.tf.land=false; save(); render(); window.scrollTo(0,0); }
