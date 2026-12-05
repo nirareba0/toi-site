@@ -534,8 +534,9 @@ const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585"
 // opt.adult: 応える側（大人）の画面。問い返しは中高生あてなので札を「中高生への問い返し」にする
 // 似顔絵（12-05 本人「偉人とかだったら肖像画か似顔絵をいれてポップな感じにしよう」→「簡素すぎる…愛着湧くようなキャラクターに」）:
 // 画像生成（Flow・Nano Banana Pro）で8人を1枚に描き、丸く切り抜いた。assets/faces/<key>.webp（144px）
-// 12-05 本人「ちょっとかわいすぎるな、元の肖像画ベースで目鼻口をシンプルにするくらいで」→ 描き直すまで出さない（空の Set なら絵を出さない）
-const FACES=new Set([]);
+// 12-05 本人「ちょっとかわいすぎるな、元の肖像画ベースで目鼻口をシンプルにするくらいで」→ パブリックドメインの肖像画を1人1枚手本に、目鼻口だけ簡単にして描き直した（v2）
+// 12-05 本人「アイコンはそれでいいので本番に反映させて」。空の Set にすれば絵を出さない
+const FACES=new Set(["socrates","nietzsche","kenko","confucius","soseki","buddha","miki","kenji"]);
 const faceImg=(k,sz)=>FACES.has(k)?'<img class="aiv-face" src="assets/faces/'+k+'.webp" alt="" width="'+(sz||48)+'" height="'+(sz||48)+'" loading="lazy">':'';
 // かみ砕き（12-05 本人「内容の翻訳というかかみ砕いたＡＩ説明は基本的にいれるようにして」）: いつも開いて出す。古文の言い換えは、かみ砕きがあれば畳む
 function aiBlock(v,opt){ opt=opt||{};
