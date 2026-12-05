@@ -204,16 +204,19 @@ body.watching{padding-bottom:0}
 .watch::-webkit-scrollbar{display:none}
 .wcard{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:8px;padding-bottom:14px;overflow:hidden}
 .wbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden;background:var(--white);border:1px solid var(--border);border-radius:var(--r-sheet);padding:20px;box-shadow:var(--shadow-sm)}
-.whead{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.wfeel{width:120px;height:auto}.watch:focus-visible{outline-offset:3px;border-radius:var(--r-card)}
-.wq{font-size:var(--fs-24);line-height:1.45;overflow-wrap:anywhere;text-wrap:wrap}
+.whead{display:flex;flex-direction:row;gap:10px;align-items:center}.wfeel{width:64px;height:auto}.watch:focus-visible{outline-offset:3px;border-radius:var(--r-card)}
+/* 問いを真ん中より上（上1：下2）に置く。下が空くより、目に先に入る位置へ（Codex 12-05 top2） */
+.wcard:not(.wend) .wbody{justify-content:flex-start}.wcard:not(.wend) .wbody::before{content:"";flex:1 1 0;margin-top:-12px}.wcard:not(.wend) .wbody::after{content:"";flex:2 1 0;margin-bottom:-12px}.wcard.tight .wbody::before,.wcard.tight .wbody::after{display:none}
+.wq{font-size:var(--fs-24);line-height:1.45;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:wrap}
 .wq.long{font-size:var(--fs-20)}.wcard.tight .wbody{justify-content:flex-start}.wcard.tight .wpeek{display:none}.wq.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 .wpeek .wtxt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .wact{display:flex;gap:10px;flex-wrap:wrap}
 .wact .btn{flex:1 1 140px}
 .wend .wfeel{width:72px}
+.wprev{border:0;background:none;color:var(--blue);font-size:var(--fs-14);font-weight:700;min-height:44px;padding:0 6px}.whint{font-size:var(--fs-12);color:var(--muted);white-space:nowrap}
 .wend h2{font-size:var(--fs-20)}.wend .wact{flex-direction:column}.wend .wact .btn{flex:none}.wcard .flowtop{min-height:44px}
 @media (max-width:350px){.wq{font-size:var(--fs-20)}}
-@media (max-height:640px){.whead{flex-direction:row;align-items:center;gap:10px}.wfeel{width:48px}.wend .wfeel{width:48px}.wpeek .wtxt{-webkit-line-clamp:2}.wcard{gap:6px;padding-bottom:10px}.wbody{gap:8px;padding:12px 14px}}
+@media (max-height:640px){.wfeel{width:48px}.wend .wfeel{width:48px}.wpeek .wtxt{-webkit-line-clamp:2}.wcard{gap:6px;padding-bottom:10px}.wbody{gap:8px;padding:12px 14px}}
 .nextq{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:14px 16px;box-shadow:var(--shadow-sm);margin-top:10px}
 @media (hover:hover){.nextq:hover{border-color:var(--blue)}}
 .nextq .why{font-size:var(--fs-13);color:var(--muted)}
@@ -961,14 +964,15 @@ let tBrowse=null;
 // 並べ方: この訪問でまだ見ていない問い → となりと気持ちか分野が違う問い → はじめの5枚は人の返事つき
 let tWatch=null, watchT=null; const W_N=7;
 const wHas=q=>q.replies.some(r=>r.status==="live");
+const wFrom=q=>{ const r=q.replies.find(x=>x.status==="live"); return r?r.from:""; };
 const wBackHere=q=>!!tWatch&&tWatch.ids[tWatch.i]===q.id;
 function watchPick(first,skip){ const pool=tbCards(), seen=new Set(skip||[]), sh=shuffleSeed(pool,Math.floor(Math.random()*2**31)), out=[];
   const f=first?pool.find(q=>q.id===first):null; if(f) out.push(f);
   while(out.length<W_N){ const prev=out[out.length-1], used=new Set(out.map(q=>q.id)), cand=sh.filter(q=>!used.has(q.id)); if(!cand.length) break;
-    const sc=q=>(seen.has(q.id)?0:16)+(!prev||q.feel!==prev.feel||q.theme!==prev.theme?4:0)+(prev&&q.feel!==prev.feel&&q.theme!==prev.theme?1:0)+(out.length<5&&wHas(q)?2:0);
+    const sc=q=>(seen.has(q.id)?0:16)+(!prev||q.feel!==prev.feel||q.theme!==prev.theme?4:0)+(prev&&q.feel!==prev.feel&&q.theme!==prev.theme?1:0)+(out.length<5&&wHas(q)?2:0)+(prev&&wFrom(q)&&wFrom(q)===wFrom(prev)?-3:0)+(prev&&(q.text.length>24)!==(prev.text.length>24)?1:0);
     out.push(cand.map((q,i)=>[sc(q),i,q]).sort((a,b)=>b[0]-a[0]||a[1]-b[1])[0][2]); }
   return out.map(q=>q.id); }
-function watchTop(i,n,end){ return '<div class="flowtop"><div class="steps" role="img" aria-label="'+n+'つのうち'+Math.min(i+1,n)+'つめ">'+Array.from({length:n},(_,k)=>'<i class="'+(k<=i?'on':'')+'"></i>').join("")+(end?'':'<span>'+(i+1)+'/'+n+'</span>')+'</div>'+(end?'':'<button type="button" class="quit" data-act="twClose">とじる</button>')+'</div>'; }
+function watchTop(i,n,end){ return '<div class="flowtop"><div class="steps" role="img" aria-label="'+n+'つのうち'+Math.min(i+1,n)+'つめ">'+Array.from({length:n},(_,k)=>'<i class="'+(k<=i?'on':'')+'"></i>').join("")+(end?'':'<span>'+(i+1)+'/'+n+'</span>')+'</div>'+(end?'':(i>0?'<button type="button" class="wprev" data-act="twPrev">↑ 前の問い</button>':'<span class="whint">下へ送ると次の問い</span>')+'<button type="button" class="quit" data-act="twClose">とじる</button>')+'</div>'; }
 function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id===id)).filter(Boolean), n=qs.length;
   if(!n) return '<p style="margin:0"><button type="button" class="btn-link" data-act="twClose">← ノートにもどる</button></p><p class="help">'+(SV.loaded?'いま読める問いはありません。':'問いを読みこんでいます…')+'</p>';
   let h='<div class="watch" id="watch" tabindex="0" role="region" aria-label="みんなの「なんで？」。1画面に1問。下へ送ると次の問い">';
@@ -1596,6 +1600,7 @@ document.addEventListener("click",e=>{
   if(act==="tbClose"){ tBrowse=null; render(); window.scrollTo(0,0); }
   if(act==="twatch"){ teenEnd=null; tBrowse=null; tWatch={ids:watchPick(t.dataset.wfirst||"",seenNow()),i:0,seen:[],tr:[]}; render(); }
   if(act==="twClose"){ tWatch=null; render(); window.scrollTo(0,0); }
+  if(act==="twPrev"){ const el=$("#watch"); if(el) el.scrollTo({top:Math.max(0,tWatch.i-1)*el.clientHeight,behavior:RM?"auto":"smooth"}); }
   if(act==="twNext"){ const el=$("#watch"); if(el) el.scrollTo({top:(tWatch.i+1)*el.clientHeight,behavior:RM?"auto":"smooth"}); }
   if(act==="twMore"){ tWatch.seen=[...new Set([...tWatch.seen,...tWatch.ids])]; tWatch.ids=watchPick("",[...tWatch.seen,...seenNow()]); tWatch.i=0; render(); }
   if(act==="askFromAdult"){ aRun.end=null; aRun.homeNow=""; S.entry="teen"; S.teenTab="feel"; S.tf=newTf("nande",true); WHAT=""; save(); render(); window.scrollTo(0,0); }
