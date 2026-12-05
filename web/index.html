@@ -985,17 +985,18 @@ function openReading(noteId,feel){
 let tBrowse=null;
 // ---- ただ見る欄（12-04 本人「ただ見る欄も作りたい…問いを次々みたくなるような体験」）----
 // 1画面に1問。縦に送ると次の問い。7枚で区切る（終わりのない流れにしない・自動で進めない・数や連続で引っぱらない）
-// 並べ方: この訪問でまだ見ていない問い → となりと気持ちか分野が違う問い → はじめの5枚は人の返事つき
-let tWatch=null, watchT=null; const W_N=7;
-const wHas=q=>q.replies.some(r=>r.status==="live");
-const wFrom=q=>{ const r=q.replies.find(x=>x.status==="live"); return r?r.from:""; };
+// 並べ方は js/watch.mjs（12-05 本人「問いがループしているのと、回答がまだない問いは優先順位は下げたいね」）:
+// この訪問でもう見た問いは並べない → 返事のある問い → 古典の言葉だけ → まだ何も無い問い → 同じ段ではこの端末で読んでいない問いを先に
+let tWatch=null, watchT=null, WOR=null; const W_N=7;
 const wBackHere=q=>!!tWatch&&tWatch.ids[tWatch.i]===q.id;
-function watchPick(first,skip){ const pool=tbCards(), seen=new Set(skip||[]), sh=shuffleSeed(pool,Math.floor(Math.random()*2**31)), out=[];
-  const f=first?pool.find(q=>q.id===first):null; if(f) out.push(f);
-  while(out.length<W_N){ const prev=out[out.length-1], used=new Set(out.map(q=>q.id)), cand=sh.filter(q=>!used.has(q.id)); if(!cand.length) break;
-    const sc=q=>(seen.has(q.id)?0:16)+(!prev||q.feel!==prev.feel||q.theme!==prev.theme?4:0)+(prev&&q.feel!==prev.feel&&q.theme!==prev.theme?1:0)+(out.length<5&&wHas(q)?2:0)+(prev&&wFrom(q)&&wFrom(q)===wFrom(prev)?-3:0)+(prev&&(q.text.length>24)!==(prev.text.length>24)?1:0);
-    out.push(cand.map((q,i)=>[sc(q),i,q]).sort((a,b)=>b[0]-a[0]||a[1]-b[1])[0][2]); }
-  return out.map(q=>q.id); }
+const wRead=()=>{ try{ return RDM&&LS?RDM.readIds(LS):[]; }catch(e){ return []; } };
+function watchPick(first,skip){ const pool=tbCards(), sk=new Set(skip||[]);
+  if(WOR) return WOR.watchOrder(pool,{first,skip:[...sk],read:wRead(),hasAi:q=>!!aiOf(q),n:W_N});
+  // 部品が読めないとき: 見ていない問いを、返事のある順に（となりの違いは見ない）
+  const rk=q=>q.replies.some(r=>r.status==="live")?0:aiOf(q)?1:2, f=first?pool.find(q=>q.id===first):null;
+  return [...(f?[f]:[]),...shuffleSeed(pool.filter(q=>q!==f&&!sk.has(q.id)),Math.floor(Math.random()*2**31)).sort((a,b)=>rk(a)-rk(b))].slice(0,W_N).map(q=>q.id); }
+// 見ていない問いが、まだ残っているか（区切りの1枚の「もう少し見る」を出すか）
+const watchLeft=()=>!!tWatch&&tbCards().some(q=>!tWatch.seen.includes(q.id)&&!tWatch.ids.includes(q.id)&&!seenNow().includes(q.id));
 function watchTop(i,n,end){ return '<div class="flowtop"><div class="steps" role="img" aria-label="'+n+'つのうち'+Math.min(i+1,n)+'つめ">'+Array.from({length:n},(_,k)=>'<i class="'+(k<=i?'on':'')+'"></i>').join("")+(end?'':'<span>'+(i+1)+'/'+n+'</span>')+'</div>'+(end?'':(i>0?'<button type="button" class="wprev" data-act="twPrev">↑ 前の問い</button>':'<span class="whint">下へ送ると次の問い</span>')+'<button type="button" class="quit" data-act="twClose">とじる</button>')+'</div>'; }
 function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id===id)).filter(Boolean), n=qs.length;
   if(!n) return '<p style="margin:0"><button type="button" class="btn-link" data-act="twClose">← ノートにもどる</button></p><p class="help">'+(SV.loaded?'いま読める問いはありません。':'問いを読みこんでいます…')+'</p>';
@@ -1007,8 +1008,11 @@ function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id==
       (r?'<div class="other wpeek"><b>'+esc(r.from)+' の考え</b><span class="wtxt">'+esc(r.text)+'</span></div>':'<p class="help" style="margin:0">'+(ai?'古典の言葉（AI が選んだ）が並んでいる問い。':'まだだれも応えていない問い。')+'</p>')+'</div>'+
       '<div class="wact">'+(rs.length||ai?'<button type="button" class="btn btn-secondary" data-next="'+q.id+'" data-nkind="teen" data-nfrom="watch">'+lab+'</button>':'')+'<button type="button" class="btn btn-secondary" data-act="twNext">つぎの問い ↓</button></div></section>'; }).join("");
   // 区切りの1枚。止める側を先に、同じ大きさで置く
-  h+='<section class="wcard wend" aria-label="ひと区切り">'+watchTop(n,n,true)+'<div class="wbody"><img class="wfeel" src="'+MARK+'" alt=""><h2>ここで、ひと区切り。</h2>'+rrLine("end")+
-    '<div class="wact"><button type="button" class="btn btn-secondary" data-act="twClose" data-wend="1">きょうはここまで</button><button type="button" class="btn btn-secondary" data-act="twMore">もう少し見る</button></div>'+softLine()+'</div></section>';
+  // 見ていない問いが残っていなければ「もう少し見る」を出さない（同じ問いをまた回さない）
+  const more=watchLeft();
+  h+='<section class="wcard wend" aria-label="ひと区切り">'+watchTop(n,n,true)+'<div class="wbody"><img class="wfeel" src="'+MARK+'" alt=""><h2>'+(more?'ここで、ひと区切り。':'いま読める問いは、ここまで。')+'</h2>'+rrLine("end")+
+    (more?'':'<p class="help" style="margin:0">新しい問いと返事が届いたら、また並びます。</p>')+
+    '<div class="wact"><button type="button" class="btn btn-secondary" data-act="twClose" data-wend="1">きょうはここまで</button>'+(more?'<button type="button" class="btn btn-secondary" data-act="twMore">もう少し見る</button>':'')+'</div>'+softLine()+'</div></section>';
   return h+'</div>'; }
 function watchSee(){ if(!tWatch) return; const id=tWatch.ids[tWatch.i], q=id&&S.questions.find(x=>x.id===id); if(q&&!tWatch.tr.includes(id)){ tWatch.tr.push(id); trk("question",q.id,q.theme,false); }
   clearTimeout(watchRd); if(q) watchRd=setTimeout(()=>watchRead(q),2500); }
@@ -1630,12 +1634,13 @@ document.addEventListener("click",e=>{
   if(act==="unfix"){ grabTeen(); s.sending=false; s.warn=""; save(); render(); window.scrollTo(0,0); }
   if(act==="tbrowse"){ teenEnd=null; tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
   if(act==="tbClose"){ tBrowse=null; render(); window.scrollTo(0,0); }
-  if(act==="twatch"){ teenEnd=null; tBrowse=null; tWatch={ids:watchPick(t.dataset.wfirst||"",seenNow()),i:0,seen:[],tr:[]}; render(); }
+  // 入り直したとき、この訪問で全部見ていたら、見た問いも並べる（自分で入り直したので。読んでいない問いが先）
+  if(act==="twatch"){ teenEnd=null; tBrowse=null; const wf=t.dataset.wfirst||""; let ids=watchPick(wf,seenNow()); if(!ids.filter(id=>id!==wf).length) ids=watchPick(wf,[]); tWatch={ids,i:0,seen:[],tr:[]}; render(); }
   // 区切りの1枚の「きょうはここまで」は、自分で区切って終えた（stop）。上の「とじる」は数えない
   if(act==="twClose"){ if(t.dataset.wend) count("stop"); tWatch=null; render(); window.scrollTo(0,0); }
   if(act==="twPrev"){ const el=$("#watch"); if(el) el.scrollTo({top:Math.max(0,tWatch.i-1)*el.clientHeight,behavior:RM?"auto":"smooth"}); }
   if(act==="twNext"){ const el=$("#watch"); if(el) el.scrollTo({top:(tWatch.i+1)*el.clientHeight,behavior:RM?"auto":"smooth"}); }
-  if(act==="twMore"){ tWatch.seen=[...new Set([...tWatch.seen,...tWatch.ids])]; tWatch.ids=watchPick("",[...tWatch.seen,...seenNow()]); tWatch.i=0; render(); }
+  if(act==="twMore"){ const sn=[...new Set([...tWatch.seen,...tWatch.ids])], ids=watchPick("",[...sn,...seenNow()]); if(!ids.length){ render(); return; } tWatch.seen=sn; tWatch.ids=ids; tWatch.i=0; render(); }
   if(act==="askFromAdult"){ aRun.end=null; aRun.homeNow=""; S.entry="teen"; S.teenTab="feel"; S.tf=newTf("nande",true); WHAT=""; save(); render(); window.scrollTo(0,0); }
   if(act==="askFrom"){ tBrowse=null; S.teenTab="feel"; S.tf=newTf("nande",true); WHAT=""; save(); render(); window.scrollTo(0,0); }
   if(act==="tbShuffle"){ tBrowse.pin=null; tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
@@ -1673,6 +1678,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#layer").innerH
 window.addEventListener("hashchange",()=>location.reload());
 (async function boot(){
   render();
+  import("./js/watch.mjs").then(m=>{ WOR=m; }).catch(()=>{});
   try{ const c=await import("./js/config.js"); API.url=c.SUPABASE_URL||""; API.key=c.SUPABASE_ANON_KEY||""; API.ok=!!(API.url&&API.key&&!/xxxxxxxx/.test(API.url)&&!/eyJ\.\.\./.test(API.key)); }catch(e){ API.ok=false; }
   if(!API.ok) SV.error="no_config";
   HASH=await clientHash();
