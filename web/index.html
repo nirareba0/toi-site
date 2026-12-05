@@ -210,6 +210,7 @@ body.watching{padding-bottom:0}
 .wq{font-size:var(--fs-24);line-height:1.45;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:wrap}
 .wq.long{font-size:var(--fs-20)}.wcard.tight .wbody{justify-content:flex-start}.wcard.tight .wpeek{display:none}.wq.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 .wpeek .wtxt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.rd-end{display:block;height:1px}.rrate{display:block;font-size:var(--fs-13);color:var(--muted);margin-top:4px}.wend .rrate{font-size:var(--fs-15);margin:0}.rrate:empty{display:none}
 .wact{display:flex;gap:10px;flex-wrap:wrap}
 .wact .btn{flex:1 1 140px}
 .wend .wfeel{width:72px}
@@ -556,18 +557,40 @@ async function rpc(fn,args){
 let TRK=null; const trkQ=[];
 function trk(fn){ const a=[].slice.call(arguments,1); if(S.entry==="staff") return; if(TRK){ try{ TRK[fn].apply(TRK,a); }catch(e){} } else if(trkQ.length<60) trkQ.push([fn,a]); }
 const count=ev=>trk("hit",ev);
-function sendCount(ev,side,src){ if(!API.ok) return null;
-  return fetch(API.url+"/rest/v1/rpc/next_count",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json",apikey:API.key,Authorization:"Bearer "+API.key},body:JSON.stringify({p_event:ev,p_side:side,p_src:src})}); }
+function sendCount(ev,side,src,arm){ if(!API.ok) return null; const b={p_event:ev,p_side:side,p_src:src}; if(arm) b.p_arm=arm;
+  return fetch(API.url+"/rest/v1/rpc/next_count",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json",apikey:API.key,Authorization:"Bearer "+API.key},body:JSON.stringify(b)}); }
+// ---- 施策の群（js/experiments.mjs）と、読み切った問い（js/reads.mjs）----
+// 群は端末の中で振り分け、数には群の名前だけを付ける。読み切った問いは、この端末にだけ覚える（送らない）
+let ARMS={}, RDM=null, LS=null;
+const inArm=(id,arm)=>ARMS[id]===arm;
 async function loadCounts(){
   try{ const m=await import("./js/counts.mjs"), p=new URLSearchParams(location.search);
     let ss=null, ls=null; try{ ss=window.sessionStorage; ls=window.localStorage; }catch(e){}
-    const mem=()=>{ const o={}; return {getItem:k=>(k in o?o[k]:null),setItem:(k,v)=>{ o[k]=String(v); },removeItem:k=>{ delete o[k]; }}; }; ss=ss||mem(); ls=ls||mem();
+    const mem=()=>{ const o={}; return {getItem:k=>(k in o?o[k]:null),setItem:(k,v)=>{ o[k]=String(v); },removeItem:k=>{ delete o[k]; }}; }; ss=ss||mem(); ls=ls||mem(); LS=ls;
     if(p.has("nocount")) m.setNoCount(ls,p.get("nocount")!=="0");
     // 入口（?src=）は、その訪問のあいだだけ覚える（前に来たときの入口を、次の訪問に付けない）
     try{ if(p.get("src")) ss.setItem("toi.src",p.get("src")); }catch(e){}
-    TRK=m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return ss.getItem("toi.src")||""; }catch(e){ return ""; } }});
+    // 動いている施策を聞いてから数えはじめる（開いた、にも群を付けるため）。答えが遅ければ 1.5 秒で群なしにする
+    try{ const [x,r]=await Promise.all([import("./js/experiments.mjs"),import("./js/reads.mjs")]); RDM=r;
+      const on=API.ok?await Promise.race([rpc("next_experiments_on",{}).catch(()=>[]),new Promise(res=>setTimeout(()=>res([]),1500))]):[];
+      const before=JSON.stringify(ARMS); ARMS=x.assign(ls,on,{force:p.get("exp")||""}); if(JSON.stringify(ARMS)!==before) render();
+      TRK=m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return ss.getItem("toi.src")||""; }catch(e){ return ""; } },arms:()=>x.armTags(ARMS)});
+    }catch(e){ TRK=TRK||m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return ss.getItem("toi.src")||""; }catch(e2){ return ""; } }}); }
     trkQ.splice(0).forEach(([fn,a])=>{ try{ TRK[fn].apply(TRK,a); }catch(e){} });
   }catch(e){} }
+// 読み切った: 問いの1文と、返事（と古典の言葉）の終わりまでが画面に出ていた。はじめてなら端末に覚え、「読み切った」を +1（その訪問で1回）
+function gotRead(id){ if(!id||S.entry==="staff"||!RDM||!LS) return; if(RDM.markRead(LS,id)){ trk("readEnd"); rrRefresh(); } }
+// 出ている読了率の1行を、その場で書き換える（見る欄は描き直さずに送るので、区切りの1枚の数が古くならないように）
+function rrRefresh(){ if(!inArm("rr1","show")) return; const r=RDM.readRate(LS,tbCards().map(q=>q.id)); document.querySelectorAll(".rrate[data-rr]").forEach(el=>{ el.textContent=RDM.rateText(r,el.dataset.rr); }); }
+// 開いて読む画面: 返事の終わりの印（data-rd）が1秒見えていたら読み切った
+let rdObs=null; const rdT={};
+function armReads(){ Object.keys(rdT).forEach(k=>{ clearTimeout(rdT[k]); delete rdT[k]; }); if(rdObs){ rdObs.disconnect(); rdObs=null; }
+  if(!("IntersectionObserver" in window)) return; const els=document.querySelectorAll("[data-rd]"); if(!els.length) return;
+  rdObs=new IntersectionObserver(es=>es.forEach(e=>{ const id=e.target.dataset.rd;
+    if(e.isIntersecting){ if(!rdT[id]) rdT[id]=setTimeout(()=>{ delete rdT[id]; gotRead(id); },1000); } else { clearTimeout(rdT[id]); delete rdT[id]; } }));
+  els.forEach(el=>rdObs.observe(el)); }
+// 施策 rr1（自分の読了率を見せる）の1行。群が show でなければ出さない
+function rrLine(where){ if(!inArm("rr1","show")||!RDM||!LS) return ''; const t=RDM.rateText(RDM.readRate(LS,tbCards().map(q=>q.id)),where); return '<span class="rrate" data-rr="'+where+'">'+esc(t)+'</span>'; }
 const REASON={question:{personal:"名前や学校など、だれか分かりそうな所がある",topic:"なんでポストで扱う話題とちがう",support:"相談できるところにつないだほうがよさそう"},
   answer:{contact:"名前・連絡先・会う誘いのように読める所がある",push:"答えを決めつけているように読める",identify:"問いを書いた人が分かりそうな書き方がある"}};
 // Agy（載せる前に読む AI）が下げた理由。DB は 'agy:<種類>' で返す
@@ -712,7 +735,7 @@ function render(){
      (S.entry==="teen"?'<p><button type="button" class="btn-link" data-role="adult">応える側へ（届いた問いに返事を書く画面）</button></p>':S.entry==="adult"?'<p><button type="button" class="btn-link" data-role="teen">問いを出す側へ（気持ちを「なんで？」にする画面）</button></p>':'')+
      '<p class="help"><a href="#staff" style="color:inherit">運営の方へ</a></p></footer>';
   h=offlineMsg()+h;
-  $("#app").innerHTML=h; renderNav(); lastRender=Date.now(); armTick(); syncNav(); if(watching) watchMount();
+  $("#app").innerHTML=h; renderNav(); lastRender=Date.now(); armTick(); syncNav(); if(watching) watchMount(); armReads();
   if(inFlow){ const key=S.tf.step+":"+(S.tf.after?1:0)+":"+(S.tf.sending?1:0)+":"+(S.tf.stop?1:0); if(key!==lastStepKey){ lastStepKey=key; const t=$("#stepTitle"); if(t) t.focus({preventScroll:true}); } } else lastStepKey="";
   if(!inFlow&&(teenEnd||aRun.end)){ const t=$("#endTitle"); if(t&&document.activeElement===document.body) t.focus({preventScroll:true}); }
 }
@@ -782,7 +805,7 @@ function teenHome(){
   h+='<button type="button" class="cta" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><div><b>気持ちから始める（3分）</b><span>気持ちを選ぶ → 「なんで？」にする → 自分で答える</span></div></button>';
   // 入口の札に、いま読める問いを1つ、問いの1文で見せる（日ごとに替わる）。押すと、その問いが先頭の「みんなの問い」へ
   const tz=nextPick(null,tbCards(),{rich:teenRich,rot:Math.floor(dayStart(Date.now())/864e5)});
-  h+=tz?'<button type="button" class="choice teaser" data-act="twatch" data-wfirst="'+tz.q.id+'"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span class="tq">「'+esc(tz.q.text)+'」</span><span>'+esc(nextMarks(tz.q,"teen"))+'・ほかの問いも</span></div></button>'
+  h+=tz?'<button type="button" class="choice teaser" data-act="twatch" data-wfirst="'+tz.q.id+'"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span class="tq">「'+esc(tz.q.text)+'」</span><span>'+esc(nextMarks(tz.q,"teen"))+'・ほかの問いも</span>'+rrLine("teaser")+'</div></button>'
     :'<button type="button" class="choice" data-act="tbrowse"><img src="'+F("books")+'" alt=""><div><b>みんなの「なんで？」を見る</b><span>ほかの人の問いと、応える人の返事・古典の言葉（AI）</span></div></button>';
   if(envs.length&&!unopened) h+=envSec();
   if(unopened) h+=rvH;
@@ -983,10 +1006,16 @@ function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id==
       (r?'<div class="other wpeek"><b>'+esc(r.from)+' の考え</b><span class="wtxt">'+esc(r.text)+'</span></div>':'<p class="help" style="margin:0">'+(ai?'古典の言葉（AI が選んだ）が並んでいる問い。':'まだだれも応えていない問い。')+'</p>')+'</div>'+
       '<div class="wact">'+(rs.length||ai?'<button type="button" class="btn btn-secondary" data-next="'+q.id+'" data-nkind="teen" data-nfrom="watch">'+lab+'</button>':'')+'<button type="button" class="btn btn-secondary" data-act="twNext">つぎの問い ↓</button></div></section>'; }).join("");
   // 区切りの1枚。止める側を先に、同じ大きさで置く
-  h+='<section class="wcard wend" aria-label="ひと区切り">'+watchTop(n,n,true)+'<div class="wbody"><img class="wfeel" src="'+MARK+'" alt=""><h2>ここで、ひと区切り。</h2>'+
+  h+='<section class="wcard wend" aria-label="ひと区切り">'+watchTop(n,n,true)+'<div class="wbody"><img class="wfeel" src="'+MARK+'" alt=""><h2>ここで、ひと区切り。</h2>'+rrLine("end")+
     '<div class="wact"><button type="button" class="btn btn-secondary" data-act="twClose">きょうはここまで</button><button type="button" class="btn btn-secondary" data-act="twMore">もう少し見る</button></div>'+softLine()+'</div></section>';
   return h+'</div>'; }
-function watchSee(){ if(!tWatch) return; const id=tWatch.ids[tWatch.i], q=id&&S.questions.find(x=>x.id===id); if(q&&!tWatch.tr.includes(id)){ tWatch.tr.push(id); trk("question",q.id,q.theme,false); } }
+function watchSee(){ if(!tWatch) return; const id=tWatch.ids[tWatch.i], q=id&&S.questions.find(x=>x.id===id); if(q&&!tWatch.tr.includes(id)){ tWatch.tr.push(id); trk("question",q.id,q.theme,false); }
+  clearTimeout(watchRd); if(q) watchRd=setTimeout(()=>watchRead(q),2500); }
+// 見る欄の1枚で読み切った: 2.5秒その1枚にいて、問いの1文も返事も切られずに出ていた。返事が2つ以上・古典の言葉がある問いは、開いて読んだときだけ（armReads）
+let watchRd=null;
+function watchRead(q){ if(!tWatch||tWatch.ids[tWatch.i]!==q.id) return; const rs=q.replies.filter(r=>r.status==="live"); if(rs.length>1||aiOf(q)) return;
+  const c=document.querySelector('.wcard[data-wid="'+q.id+'"]'); if(!c||c.classList.contains("tight")) return; const qq=c.querySelector(".wq"), t=c.querySelector(".wtxt");
+  if(qq&&qq.classList.contains("clamp")) return; if(t&&t.scrollHeight>t.clientHeight+1) return; gotRead(q.id); }
 function watchSize(){ const el=$("#watch"); if(!el||!tWatch) return null; const nav=$("#bnav"), nh=nav&&!nav.hidden?nav.getBoundingClientRect().height:0;
   el.style.height=Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-nh))+"px"; watchFit(el); el.scrollTop=tWatch.i*el.clientHeight; return el; }
 // 長い問いで1枚に収まらないとき: 返事の出だしをたたむ → まだ足りなければ問いを行数で切って「…」にする（黙って切らない）。切ったら、ぜんぶ読める行き先を必ず置く
@@ -1042,6 +1071,8 @@ function teenBrowseView(){
     return '<div class="card tbq" id="tbq-'+q.id+'"><span class="meta">'+dotOf(q.feel)+esc(q.theme||FEELS[q.feel].name)+'</span><span class="t">'+esc(q.text)+'</span>'+marks+
       (rs.length||ai?'<button type="button" class="btn btn-secondary" data-tbopen="'+q.id+'" aria-expanded="'+open+'">'+(open?'とじる':(rs.length?'返事':'')+(rs.length&&ai?'と':'')+(ai?'古典の言葉':'')+'を読む')+'</button>':'<span class="help" style="margin:0">まだだれも応えていない問い。</span>')+
       (open?(rs.length?'<span class="subhead">人の返事</span><div class="others">'+rs.map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+(ai?(rs.length?aiFold(ai):'<span class="subhead">古典の言葉（AI が選んだ）</span>'+aiBlock(ai)):'')+
+        // 返事（と古典の言葉）の終わりの印。ここが1秒見えていたら「読み切った」（armReads）
+        '<i class="rd-end" data-rd="'+q.id+'" aria-hidden="true"></i>'+
         // 読み終えたところに書く口（Fable 12-03 直し3）と、下の「とじる」
         // 残したあとは、同じ場所に「自分の問いにする」道を出す（読む → 残す → 自分も出す、をひと続きに）
         ((tBrowse.noted||[]).includes(q.id)
