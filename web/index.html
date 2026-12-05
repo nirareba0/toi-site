@@ -534,12 +534,13 @@ const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585"
 // opt.adult: 応える側（大人）の画面。問い返しは中高生あてなので札を「中高生への問い返し」にする
 // 似顔絵（12-05 本人「偉人とかだったら肖像画か似顔絵をいれてポップな感じにしよう」→「簡素すぎる…愛着湧くようなキャラクターに」）:
 // 画像生成（Flow・Nano Banana Pro）で8人を1枚に描き、丸く切り抜いた。assets/faces/<key>.webp（144px）
-const FACES=new Set(["buddha","kenko","confucius","soseki","nietzsche","socrates","miki","kenji"]);
+// 12-05 本人「ちょっとかわいすぎるな、元の肖像画ベースで目鼻口をシンプルにするくらいで」→ 描き直すまで出さない（空の Set なら絵を出さない）
+const FACES=new Set([]);
 const faceImg=(k,sz)=>FACES.has(k)?'<img class="aiv-face" src="assets/faces/'+k+'.webp" alt="" width="'+(sz||48)+'" height="'+(sz||48)+'" loading="lazy">':'';
 // かみ砕き（12-05 本人「内容の翻訳というかかみ砕いたＡＩ説明は基本的にいれるようにして」）: いつも開いて出す。古文の言い換えは、かみ砕きがあれば畳む
 function aiBlock(v,opt){ opt=opt||{};
   const hasEn=v.voices.some(x=>x.plain_label==="AI の訳"&&x.plain);
-  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+(v.mode==="partial"?'頭の一言・':'わかれ目・')+'かみ砕き・言い換え・応え・問い返しは AI が書き、似顔絵も AI が描いています。</p>'+
+  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+(v.mode==="partial"?'頭の一言・':'わかれ目・')+'かみ砕き・言い換え・応え・問い返しは AI が書'+(FACES.size?'き、似顔絵も AI が描いています。':'いています。')+'</p>'+
     (v.axis?'<p class="aiv-top"><b>わかれ目（AI）</b>'+esc(v.axis)+'</p>':'')+
     v.voices.map(x=>{ const en=x.plain_label==="AI の訳"&&!!x.plain, oldPlain=!en&&!!x.plain, foldPlain=oldPlain&&!!x.easy;
       const more=(foldPlain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':'')+(x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
