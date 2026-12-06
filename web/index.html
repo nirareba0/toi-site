@@ -539,7 +539,8 @@ const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.
 // 中高生の画面には出さない。古典の言葉がある問いでは出さない。読めなくても画面は前のまま
 const TP={items:{}};
 async function loadTP(){ try{ const r=await fetch("data/talk-points.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.v===1&&j.items&&typeof j.items==="object"){ TP.items=j.items; return true; } }catch(e){} return false; }
-const tpOf=q=>{ const v=q&&!aiOf(q)&&TP.items[q.id]; return v&&Array.isArray(v.points)&&v.points.length>=2?v.points:null; };
+// 12-06 レビュー: 中身が崩れていても画面を落とさない（文字の point・opens がそろったものだけ・3つまで）
+const tpOf=q=>{ const v=q&&!aiOf(q)&&TP.items[q.id]; const ps=v&&Array.isArray(v.points)?v.points.filter(p=>p&&typeof p.point==="string"&&p.point.trim()&&typeof p.opens==="string"&&p.opens.trim()).slice(0,3):[]; return ps.length>=2?ps:null; };
 function tpBlock(q){ const ps=tpOf(q); if(!ps) return '';
   return '<div class="sec tp"><span class="eyebrow">どこをポイントにして話す？</span>'+
     '<ul class="tp-list">'+ps.map(p=>'<li><b>'+esc(p.point)+'</b><span>'+esc(p.opens)+'</span></li>').join("")+'</ul>'+
@@ -1489,7 +1490,8 @@ window.addEventListener("hashchange",()=>location.reload());
   HASH=await clientHash();
   if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
   loadAI().then(ok=>{ if(ok&&!$("#layer").innerHTML) render(); });
-  loadTP().then(ok=>{ if(ok&&!$("#layer").innerHTML) render(); });
+  // 12-06 レビュー: 出るのは大人の「今日の問い」だけなので、そこにいて、何も打っていないときだけ描き直す
+  loadTP().then(ok=>{ const typing=document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName); if(ok&&S.entry==="adult"&&S.adultTab==="today"&&!typing&&!$("#layer").innerHTML) render(); });
   await refresh();
   // #question/<id>: 自分の問いならノート、大人として読める問いならその問いを開く（無ければ一覧のまま）
   if(PICK){ const mineQ=S.questions.find(q=>q.id===PICK&&q.mine);
