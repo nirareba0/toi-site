@@ -127,3 +127,36 @@ test("画面（index.html）: counts.mjs を読みこみ、手元置き（sw.js�
   assert.ok(html.includes("/rest/v1/rpc/next_count"), "index.html が next_count を呼んでいない");
   assert.ok(sw.includes("'js/counts.mjs'"), "sw.js の SHELL に js/counts.mjs が無い");
 });
+
+// ---- 2026-12-11 の見直しで足した ----
+import { cleanSrc } from "../js/counts.mjs";
+
+test("同じタブのまま日が変わったら、その日の分として数え直す（表は1日ごと）", () => {
+  let now = T0; const sent = []; const session = store(), local = store();
+  const mk = () => makeTracker({ send: (e) => { sent.push(e); }, session, local, now: () => now });
+  const t = mk(); t.open(); t.question("q1", "生き方", true); t.question("q2", "恋・好き", false);
+  assert.deepEqual(sent, ["open", "q_open", "view", "q2", "cross"]);
+  now = T0 + DAY; sent.length = 0;
+  const t2 = mk();   // 次の日に、同じタブで読み込み直した
+  t2.open(); t2.question("q3", "生き方", true);
+  assert.deepEqual(sent, ["open", "back7", "q_open", "view"], "前の日に開いた問いは、きょうの「2つ目」に数えない");
+  now = T0 + 2 * DAY; sent.length = 0;
+  t2.hit("think");   // 読み込み直さずに日をまたいでも、その日の1回目として送る
+  t2.hit("think");
+  assert.deepEqual(sent, ["think"]);
+});
+
+test("入口（?src=）は決まった形だけ送る。メールアドレスのような文字列はサーバーへ出さない", () => {
+  assert.equal(cleanSrc("Corner-Card"), "corner-card");
+  for (const bad of ["yamada.taro@example.com", "a b", "x".repeat(25), "カード", "a\nb", "", null, undefined]) assert.equal(cleanSrc(bad), "", String(bad));
+  const sent = []; const t = makeTracker({ send: (e, s, r) => { sent.push(r); }, session: store(), local: store(), src: () => "yamada.taro@example.com" });
+  t.open(); assert.deepEqual(sent, [""]);
+});
+
+test("画面（index.html）: 入口の値は形を確かめてから覚える。80字を超えて進めなかった「次へ」は think に数えない", () => {
+  const html = read("web/index.html");
+  assert.ok(html.includes('m.cleanSrc(p.get("src"))'), "?src= を形を確かめずに覚えている");
+  assert.ok(!/setItem\("toi\.src",p\.get\("src"\)\)/.test(html), "?src= の生の値を覚えている");
+  const i = html.indexOf('toast("80字までにしてね"); return; }'), j = html.indexOf('count("think");', i);
+  assert.ok(i > 0 && j > i && j - i < 80, "中高生の think が、字数の確かめより前にある");
+});

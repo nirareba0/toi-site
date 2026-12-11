@@ -515,10 +515,11 @@ async function loadCounts(){
   try{ const m=await import("./js/counts.mjs"), p=new URLSearchParams(location.search);
     let ss=null, ls=null; try{ ss=window.sessionStorage; ls=window.localStorage; }catch(e){}
     const mem=()=>{ const o={}; return {getItem:k=>(k in o?o[k]:null),setItem:(k,v)=>{ o[k]=String(v); },removeItem:k=>{ delete o[k]; }}; }; ss=ss||mem(); ls=ls||mem();
-    if(p.has("nocount")) m.setNoCount(ls,p.get("nocount")!=="0");
-    // 入口（?src=）は、その訪問のあいだだけ覚える（前に来たときの入口を、次の訪問に付けない）
-    try{ if(p.get("src")) ss.setItem("toi.src",p.get("src")); }catch(e){}
-    TRK=m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return ss.getItem("toi.src")||""; }catch(e){ return ""; } }});
+    // 数えない端末: ?nocount=1 を付けて開いた端末と、運営の画面（#staff）を開いたことのある端末（?nocount=0 で戻せる）
+    if(p.has("nocount")) m.setNoCount(ls,p.get("nocount")!=="0"); else if(S.entry==="staff") m.setNoCount(ls,true);
+    // 入口（?src=）は、その訪問のあいだだけ覚える（前に来たときの入口を、次の訪問に付けない）。決まった形（英小文字・数字・ハイフン 24字まで）でないものは覚えない・送らない
+    try{ const sv=m.cleanSrc(p.get("src")); if(sv) ss.setItem("toi.src",sv); }catch(e){}
+    TRK=m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return m.cleanSrc(ss.getItem("toi.src")); }catch(e){ return ""; } }});
     trkQ.splice(0).forEach(([fn,a])=>{ try{ TRK[fn].apply(TRK,a); }catch(e){} });
   }catch(e){} }
 const REASON={question:{personal:"名前や学校など、だれか分かりそうな所がある",topic:"なんでポストで扱う話題とちがう",support:"相談できるところにつないだほうがよさそう"},
@@ -1444,8 +1445,8 @@ document.addEventListener("click",e=>{
   if(act==="sheetClose"){ if(sheetClose) sheetClose(); return; }
   const s=S.tf;
   if(act==="tnext"){ grabTeen();
-    if(s.step===4&&blanksFilled(s)) count("think");
     if(s.step===4){ if(!blanksFilled(s)){ toast(s.free?"「なんで」のあとを書いてね":"空いているところを、自分の言葉でうめてね"); return; } if(s.q.trim().length>80){ toast("80字までにしてね"); return; }
+      count("think");
     }
     if(s.step===5 && !s.ans.trim()){ return; }
     const p=pathOf(s); s.step=p[Math.min(p.length-1,p.indexOf(s.step)+1)]; if(s.step===6&&s.feel==="nande") markDone(s); save(); render(); window.scrollTo(0,0); }
@@ -1522,7 +1523,7 @@ window.addEventListener("hashchange",()=>location.reload());
   // #question/<id>: 自分の問いならノート、大人として読める問いならその問いを開く（無ければ一覧のまま）
   if(PICK){ const mineQ=S.questions.find(q=>q.id===PICK&&q.mine);
     if(mineQ){ S.entry="teen"; S.teenTab="home"; }
-    else { const c=adultCards(), i=c.findIndex(x=>x.id===PICK); if(i>=0){ S.entry="adult"; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; } }
+    else { const c=adultCards(), i=c.findIndex(x=>x.id===PICK); if(i>=0){ S.entry="adult"; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; trk("question",c[i].id,c[i].theme,false); } }
     PICK=""; save(); }
   render();
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!$("#layer").innerHTML) refresh().then(render); });

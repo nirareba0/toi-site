@@ -15,6 +15,9 @@ export function dayKey(ms) { const d = new Date(ms); return d.getFullYear() + '-
 /** 2つの日付（YYYY-MM-DD）のあいだの日数 */
 export function daysBetween(a, b) { const t = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((t(b) - t(a)) / 864e5); }
 
+/** 入口（?src=）の形: 英小文字・数字・ハイフン 24字まで（next-counts.sql と同じ）。合わないものは空にして、サーバーへ送らない */
+export function cleanSrc(s) { const v = String(s == null ? '' : s).toLowerCase(); return /^[a-z0-9-]{1,24}$/.test(v) ? v : ''; }
+
 const get = (st, k) => { try { return st.getItem(k); } catch (e) { return null; } };
 const set = (st, k, v) => { try { st.setItem(k, v); } catch (e) { /* 保存できない端末でも、画面は止めない */ } };
 
@@ -28,16 +31,20 @@ export function makeTracker({ send, session, local, now = () => Date.now(), side
   st.sent = st.sent || {}; st.qs = st.qs || []; st.themes = st.themes || [];
   const persist = () => set(session, KEY, JSON.stringify(st));
   const off = () => get(local, OFF) === '1';
+  // 表は1日ごとなので、同じタブのまま日が変わったら、送った印と開いた問いを空にして数え直す
+  function roll() { const d = dayKey(now()); if (st.day !== d) { st.day = d; st.sent = {}; st.qs = []; st.themes = []; persist(); } }
   function hit(ev) {
+    roll();
     if (!EVENTS.includes(ev) || st.sent[ev] || off()) return false;
     st.sent[ev] = 1; persist();
-    try { const p = send(ev, side(), src()); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 数えられなくても、画面は止めない */ }
+    try { const p = send(ev, side(), cleanSrc(src())); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 数えられなくても、画面は止めない */ }
     return true;
   }
   return {
     hit,
     /** 開いた。前に開いた日が、きょうより前で7日以内なら back7 も */
     open({ standalone = false } = {}) {
+      roll();
       const today = dayKey(now()), last = get(local, LAST);
       hit('open'); if (standalone) hit('standalone');
       if (last && /^\d{4}-\d{2}-\d{2}$/.test(last)) { const d = daysBetween(last, today); if (d >= 1 && d <= 7) hit('back7'); }
@@ -46,6 +53,7 @@ export function makeTracker({ send, session, local, now = () => Date.now(), side
     /** 人の問いを1つ開いた。hasView: 人の返事か古典の言葉が読める形で出た */
     question(id, theme, hasView) {
       if (!id) return;
+      roll();
       if (!st.qs.includes(id)) { st.qs.push(id); if (theme && !st.themes.includes(theme)) st.themes.push(theme); persist(); }
       hit('q_open'); if (hasView) hit('view');
       if (st.qs.length >= 2) hit('q2'); if (st.qs.length >= 3) hit('q3');
