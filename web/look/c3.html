@@ -143,7 +143,10 @@ footer{display:flex;flex-direction:column;gap:8px;font-size:var(--fs-13);color:v
   font:700 var(--fs-15)/1.2 var(--heading);box-shadow:0 0 0 1.5px rgba(32,48,71,.14),0 4px 0 rgba(32,48,71,.2);transition:transform .1s;-webkit-tap-highlight-color:transparent}
 .ab:active{transform:translateY(2px)}
 .ab svg{flex:none;width:20px;height:20px;display:block}
-.ab .num{flex:none;min-width:26px;height:26px;padding:0 8px;border-radius:13px;background:var(--blue);color:var(--white);font:700 var(--fs-14)/26px var(--heading);text-align:center}
+/* 返事の数は「（返事 2）」と言葉を添えて出す（丸に数字だけだと、お知らせやいいねの数に見える）。幅が足りないときは2行に */
+.ab.rd{flex-wrap:wrap;align-content:center;gap:0}
+.ab .cnt{flex:none;white-space:nowrap;font:500 var(--fs-13)/1.2 var(--heading);color:var(--muted)}
+.ab .num{font-weight:700;color:var(--blue)}
 .ab.main{background:var(--pw);color:var(--pi)}
 
 /* 型1 積む: 前の文 → 大きい語（幅いっぱい）→ 後の文 */
@@ -477,7 +480,8 @@ function capNode(q){ const h=el("h2","cap"); h.setAttribute("aria-label",q.body)
   else { chunksOf(q.pre).forEach(c=>add(c,false)); add(q.hook,true); chunksOf(q.post).forEach(c=>add(c,false)); }
   h.dataset.n=i; return h; }
 function actBtn(kind,n,main){ const b=el("button","ab "+(kind==="read"?"rd":"wr")+(main?" main":"")); b.type="button"; b.dataset.act=kind;
-  if(kind==="read"){ b.appendChild(el("span","lb","返事を読む")); b.appendChild(el("span","num",String(n))); b.setAttribute("aria-label","返事を読む（返事 "+n+"）"); } // 数字は返事の数だけ
+  if(kind==="read"){ b.appendChild(el("span","lb","返事を読む")); const c=el("span","cnt","（返事 "); c.appendChild(el("b","num",String(n))); c.appendChild(document.createTextNode("）")); b.appendChild(c);
+    b.setAttribute("aria-label","返事を読む（返事 "+n+"）"); } // 数字は返事の数だけ
   else { b.insertAdjacentHTML("beforeend",PEN); b.appendChild(el("span","lb","ここから書く")); }
   return b; }
 // のぞいている1枚の頭に置く取っ手（押すと、その1枚へ）
