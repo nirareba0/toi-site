@@ -65,6 +65,11 @@ async function walk(question, reply) {
   layout();
   click('.end-reading [data-next]');
   check(get('.others').textContent.includes(reply), '同じ問いの返事');
+  // いまどこにいるか: 人の問いを読んでいる間は、下の「みんなの問い」が光る。下の欄は、つらいときの案内と運営の入口を残し、上の切り替えと二重の文字リンクは置かない
+  const lit = () => [...doc.querySelectorAll('#bnav [aria-current=page]')].map(el => el.textContent.trim()).join();
+  check(lit() === 'みんなの問い', '読んでいる間の下のナビ ' + lit());
+  check(get('footer').textContent.includes('つらいとき') && get('footer').textContent.includes('0120-0-78310') && get('footer a[href="#staff"]') && !get('footer [data-role]'), '下の欄');
+  check(get('footer details').textContent.includes('AI が確かめてから載ります'), '載るまでの決まりは、たたんで残す');
   // 読んだその場に、たたまれていない書く口が1つ（問いの名前つき）。次の一歩は「書く・次の問い」の2つまでで、同じ並びに「きょうはここまで」
   const shown = list => [...list].filter(el => el.getBoundingClientRect().height);
   const steps = shown(doc.querySelectorAll('.tbq > button'));
@@ -95,8 +100,12 @@ async function walk(question, reply) {
   click('[data-fin2=keep]');
   click('[data-act=endHome]');
   check(get('#noteSec').textContent.includes('静かだからかな'), '自分の答えをノートに残した');
+  check(lit() === 'ノート' && doc.querySelectorAll('#bnav button').length === 3, 'ノートにいる間の下のナビ ' + lit());
   check([...doc.querySelectorAll('.note-item')].some(el => el.textContent.includes(question) && el.textContent.includes('好きでも迷うんだ')), '読んだ問いと感想を一緒に残した');
-  click('[data-act=twatch]');
+  click('#bnav [data-act=twatch]');   // 下のナビ「みんなの問い」から見る欄へ
+  check(get('#watch') && lit() === 'みんなの問い', '見る欄にいる間の下のナビ ' + lit());
+  click('[data-wend]');               // きょうはここまで → ノート
+  click('.teen-opening[data-act=twatch]');   // ノートの先頭の札からも、見る欄へ
   layout();
   // 遅れて届いた読みこみで画面が描き直されることがある。札は持ち回らず、そのつど取り直す
   const cards = () => [...doc.querySelectorAll('.wcard:not(.wend)')];
