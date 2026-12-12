@@ -139,6 +139,20 @@ async function walk(question, reply) {
   // 読み切ったあとに返事がふえた問いは、また先に（読み切ったときの返事の数は、端末の中だけ）
   await reopen(state => { state.rdN = { q: 0 }; });
   check(get('.teen-opening strong').textContent === question && get('.teen-opening .go').textContent.includes('新しい返事'), '返事がふえた問いを、また先に');
+
+  // 届けた問いのようすが、開いてすぐの1画面で分かる（確かめています → 載った！／今は載せません）。みんなの問いも同じ1画面に残る
+  const mine = async state => { await fetch('/__mine?state=' + state); await reopen(() => {}); return get('.mine-top'); };
+  check(!get('.mine-top'), '届けた問いが無ければ帯を出さない');
+  let strip = await mine('pending');
+  check(strip && strip.textContent.includes('確かめています') && strip.textContent.includes('自分の問い'), '確かめているところ');
+  check(strip.getBoundingClientRect().bottom <= get('.teen-opening').getBoundingClientRect().top, '帯は、みんなの問いの上');
+  check(get('.teen-opening').getBoundingClientRect().bottom < get('#bnav').getBoundingClientRect().top, '帯があっても、みんなの問いが最初の1画面に入る');
+  layout();
+  strip = await mine('live');
+  check(strip.textContent.includes('載った！'), '載った');
+  strip = await mine('held');
+  check(strip.textContent.includes('今は載せません') && strip.querySelector('.crisis'), '載せないときは、理由と相談先をそのまま');
+  layout();
 }
 
 test('中高生が問いから入り、書く・読む・自分の問いを書く・区切る（390px）', {
@@ -146,6 +160,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
 }, async t => {
   const web = new URL('../', import.meta.url);
   const calls = [];
+  let mineState = '';   // この端末で届けた問いのようす（'' ＝届けていない／pending／live／held）。歩く側が /__mine で切り替える
   const files = new Map([
     ['/', ['index.html', 'text/html']], ['/assets/mark-kamo.png', ['assets/mark-kamo.png', 'image/png']],
     ...['counts', 'reads', 'experiments', 'watch'].map(name => [`/js/${name}.mjs`, [`js/${name}.mjs`, 'text/javascript']]),
@@ -163,15 +178,17 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
     if (url.pathname === '/js/config.js') return send('text/javascript', 'export const SUPABASE_URL=location.origin, SUPABASE_ANON_KEY="local";');
     // 返事の無い問い s には、古典の言葉を1つ（見る欄の「読む」が残る札を作るため）
     if (url.pathname === '/data/perspectives.json') return send('application/json', JSON.stringify({ v: 2, items: { s: { voices: [{ key: 'kenko', name: '兼好', text: 'つれづれなるままに', ref: '徒然草 序段' }] } } }));
+    if (url.pathname === '/__mine') { mineState = url.searchParams.get('state') || ''; return send('text/plain', 'ok'); }
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.split('/').at(-1);
       let data = '';
       for await (const part of req) data += part;
       calls.push({ name, args: JSON.parse(data) });
       const answers = [{ id:'r', role:'地域の大人', body:reply }];
+      const sent = mineState ? [{ id:'m1', body:'なんで自分の問いは、すぐ載らないんだろう', feel:'moyamoya', status:mineState, reason:mineState === 'held' ? 'support' : null, answers:[] }] : [];
       const values = {
         next_questions: [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]}],
-        next_mine: { questions:[], replies:[{id:'held', question_id:'q', status:'held', body:'確認中の返事'}], thanks:[] }, next_experiments_on:[],
+        next_mine: { questions:sent, replies:[{id:'held', question_id:'q', status:'held', body:'確認中の返事'}], thanks:[] }, next_experiments_on:[],
       };
       return send('application/json', JSON.stringify(values[name] ?? null));
     }
