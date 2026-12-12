@@ -493,8 +493,11 @@ function buildWindow(){
   const qs=wall.map(id=>QMAP.get(id)).filter(q=>!isWide(q));
   /* 丸ごと読める1枚は、「なんで？」の形をした短めの問い（返事のあるもの・中高生が書いたものを先に）。形だけで選び、中身は読んで選ばない */
   const sc=q=>(q.answer_count>0?4:0)+(/なんで|なぜ|どうして|何|なに/.test(q.body)?3:0)+(/[？?]$/.test(q.body)?2:0)+(lenOf(q)<=12?2:lenOf(q)<=18?1:-2)+(q.credit?0:1);
-  const main=qs.map((q,i)=>[sc(q),i,q]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]).map(x=>x[2])[0];
-  const others=qs.filter(q=>q!==main);
+  /* 入口に見せるのは、問いの形の紙だけ（？で終わる・「なんで」「なぜ」などを含む）。言い切りの文は、端が見えるだけの紙にも使わない（足りなければ、その場所は空ける） */
+  const isQ=q=>/[？?]$/.test(q.body.trim())||/なんで|なぜ|どうして|何|なに/.test(q.body);
+  const pick=qs.filter(isQ);
+  const main=(pick.length?pick:qs).map((q,i)=>[sc(q),i,q]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]).map(x=>x[2])[0];
+  const others=pick.filter(q=>q!==main);
   const put=(sel,q,rot)=>{ const slot=$(sel); slot.textContent=""; if(q) slot.appendChild(paperEl(q,{tag:"span",plain:true,rot:rot})); };
   put(".wp1",main,-3); put(".wp2",others[0],7); put(".wp3",others[1],5); put(".wp4",others[2],-6);
   const g=$("#glass"); if(!RM()){ g.classList.add("anim-in"); setTimeout(()=>g.classList.remove("anim-in"),900); }
