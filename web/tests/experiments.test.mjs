@@ -155,6 +155,6 @@ test("画面（index.html）: 群と読み切りの部品を読み、群の外�
   assert.ok(html.includes('rpc("next_experiments_on"'), "動いている施策を聞いていない");
   assert.ok(html.includes("if(arm) b.p_arm=arm"), "群の外の +1 に p_arm を付けない（前の版の DB でも落ちない）");
   assert.ok(html.includes('data-rd="'), "開いて読む画面に、読み切りの印が無い");
-  assert.ok(html.includes('rrLine("end")') && html.includes('rrLine("teaser")'));
+  assert.doesNotMatch(html, /RDM\.rateText|data-rr="/, "中高生に自分の読了率を出さない");
   for (const f of ["js/experiments.mjs", "js/reads.mjs"]) assert.ok(sw.includes(`'${f}'`), `sw.js の SHELL に ${f} が無い`);
 });

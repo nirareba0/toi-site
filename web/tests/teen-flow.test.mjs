@@ -1,0 +1,159 @@
+// 実際の index.html を 390 × 844 の iframe で操作する。ブラウザ以外の追加依存はない。
+// Chrome / Edge の場所が自動で見つからない環境では TOI_TEST_BROWSER で指定する。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+
+const executable = [
+  process.env.TOI_TEST_BROWSER,
+  path.join(process.env['ProgramFiles(x86)'] || '', 'Microsoft/Edge/Application/msedge.exe'),
+  path.join(process.env.ProgramFiles || '', 'Google/Chrome/Application/chrome.exe'),
+  '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find(file => file && existsSync(file));
+const question = '好きなことを仕事にするのは、だめなの？';
+const reply = '好きな仕事でも、今も迷う日がある。';
+
+// この関数はブラウザで実行する。画面にあるボタンと入力欄だけを使う。
+async function walk(question, reply) {
+  const frame = document.querySelector('iframe');
+  const doc = frame.contentDocument;
+  const get = selector => doc.querySelector(selector);
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  const click = selector => {
+    const el = get(selector);
+    check(el && el.getBoundingClientRect().height && !el.disabled, '押せない ' + selector);
+    el.click();
+  };
+  const fill = (selector, value) => {
+    const el = get(selector);
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  for (let i = 0; i < 100 && !get('.teen-opening'); i++) await pause(25);
+  const layout = () => {
+    check(doc.documentElement.scrollWidth <= frame.clientWidth, '横にはみ出した');
+    for (const el of doc.querySelectorAll('button,summary,a,textarea,input')) {
+      const box = el.getBoundingClientRect();
+      if (box.height) check(box.width >= 44 && box.height >= 44, '44px未満 ' + el.textContent);
+    }
+  };
+  layout();
+  check(get('.teen-opening strong').textContent === question, '人の返事がある問いを先に');
+  check(get('.teen-opening').getBoundingClientRect().bottom < get('.feels').getBoundingClientRect().top, '問いを最初に');
+  click('[data-feel=moyamoya]');
+  click('[data-before="3"]');
+  click('[data-act=tnext]');
+  fill('[data-part="0"]', 'みんなと同じに');
+  click('[data-act=tnext]');
+  layout();
+  fill('#tAns', '自分の答え');
+  check(get('[data-start]').disabled, '書いた答えを上書きしない');
+  fill('#tAns', '');
+  click('[data-start]');
+  click('[data-after="3"]');
+  click('[data-fin=keep]');
+  check(get('.end-reading .other').textContent.includes(reply), '書いたその場で人の返事');
+  check(!get('#app').innerText.includes('確認中の返事'), '未承認の返事を出さない');
+  check(!get('#app').textContent.includes('切手'), '書いた日のごほうび');
+  layout();
+  click('.end-reading [data-next]');
+  check(get('.others').textContent.includes(reply), '同じ問いの返事');
+  click('.tbq details.why summary');
+  click('[data-tbown]');
+  fill('#ownText', '好きでも迷うんだ');
+  click('#saveOwn');
+  click('.tbq details.why summary');
+  click('[data-ask-source]');
+  check(get('.quote').textContent.includes(question) && get('#tQ').value === '', '読んだ問いと自分の問いを分ける');
+  fill('#tQ', 'なんで夜は長く感じるんだろう');
+  click('[data-act=tnext]');
+  fill('#tAns', '静かだからかな');
+  click('#ansNext');
+  click('[data-act=fixq]');
+  fill('#sendQ', '消えたい');
+  check(get('#crisisSlot .crisis'), '投稿文に相談先');
+  click('#doSend');
+  check(get('.crisis') && !get('#doSend'), '送る前に相談先で止まる');
+  click('[data-act=unstop]');
+  fill('#sendQ', 'なんで夜は長く感じるんだろう');
+  click('[data-fin2=keep]');
+  click('[data-act=endHome]');
+  check(get('#noteSec').textContent.includes('静かだからかな'), '自分の答えをノートに残した');
+  check([...doc.querySelectorAll('.note-item')].some(el => el.textContent.includes(question) && el.textContent.includes('好きでも迷うんだ')), '読んだ問いと感想を一緒に残した');
+  click('[data-act=twatch]');
+  layout();
+  const cards = [...doc.querySelectorAll('.wcard:not(.wend)')];
+  check(cards.length > 0 && cards.length <= 7, '見る欄の区切り');
+  const last = cards.at(-1);
+  check(last.querySelector('.watch-next').textContent.includes('ひと区切り'), '最後の先に架空の問いはない');
+  check(!get('[data-rr]') && !get('[data-act=twMore]'), '読了率・使い切った問いの再表示');
+  last.scrollIntoView();
+  await pause(250);
+  last.querySelector('.watch-next').click();
+  await pause(250);
+  check(Math.abs(get('#watch').scrollTop - cards.length * get('#watch').clientHeight) < 3, '区切りまで移動 '+[get('#watch').scrollTop,cards.length,get('#watch').clientHeight,frame.contentWindow.matchMedia('(prefers-reduced-motion:reduce)').matches]);
+  click('[data-wend]');
+  check(get('#noteSec'), 'ここまでで終わる');
+}
+
+test('中高生が問いから入り、書く・読む・自分の問いを書く・区切る（390px）', {
+  skip: !executable && 'Chrome / Edge が見つからない', timeout: 45000,
+}, async t => {
+  const web = new URL('../', import.meta.url);
+  const calls = [];
+  const files = new Map([
+    ['/', ['index.html', 'text/html']], ['/assets/mark-kamo.png', ['assets/mark-kamo.png', 'image/png']],
+    ...['counts', 'reads', 'experiments', 'watch'].map(name => [`/js/${name}.mjs`, [`js/${name}.mjs`, 'text/javascript']]),
+  ]);
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const send = (type, body) => { res.setHeader('Content-Type', type + '; charset=utf-8'); res.end(body); };
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'none'");
+    if (url.pathname === '/walk') return send('text/html', `<!doctype html><meta charset="utf-8"><iframe width="390" height="844" src="/?exp=rr1:show"></iframe><pre id="result"></pre><script>
+      window.onload=async()=>{try{await (${walk})(${JSON.stringify(question)},${JSON.stringify(reply)});result.textContent="WALK_OK"}catch(e){result.textContent=e.stack}}</script>`);
+    if (files.has(url.pathname)) {
+      const [filename, type] = files.get(url.pathname);
+      return send(type, await readFile(new URL(filename, web)));
+    }
+    if (url.pathname === '/js/config.js') return send('text/javascript', 'export const SUPABASE_URL=location.origin, SUPABASE_ANON_KEY="local";');
+    if (url.pathname === '/data/perspectives.json') return send('application/json', '{"v":2,"items":{}}');
+    if (url.pathname.startsWith('/rest/v1/rpc/')) {
+      const name = url.pathname.split('/').at(-1);
+      let data = '';
+      for await (const part of req) data += part;
+      calls.push({ name, args: JSON.parse(data) });
+      const answers = [{ id:'r', role:'地域の大人', body:reply }];
+      const values = {
+        next_questions: [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]}],
+        next_mine: { questions:[], replies:[{id:'held', question_id:'q', status:'held', body:'確認中の返事'}], thanks:[] }, next_experiments_on:[],
+      };
+      return send('application/json', JSON.stringify(values[name] ?? null));
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const profile = await mkdtemp(path.join(tmpdir(), 'toi-teen-test-'));
+  t.after(async () => {
+    assert.equal(path.dirname(path.resolve(profile)), path.resolve(tmpdir()));
+    await rm(profile, {recursive:true, force:true, maxRetries:3, retryDelay:100});
+  });
+  const {stdout} = await promisify(execFile)(executable, ['--headless', '--disable-gpu', '--in-process-gpu', '--no-first-run',
+    ...(process.env.TOI_TEST_ISOLATED === '1' ? ['--no-sandbox'] : []),
+    '--disable-background-networking', '--hide-scrollbars', '--force-prefers-reduced-motion',
+    '--virtual-time-budget=12000', '--dump-dom', '--user-data-dir=' + profile,
+    `http://127.0.0.1:${server.address().port}/walk`], {timeout:35000, windowsHide:true});
+  assert.equal(stdout.match(/<pre id="result">([\s\S]*?)<\/pre>/)?.[1], 'WALK_OK');
+  assert.ok(!calls.some(c => c.name === 'next_ask'), '相談先の言葉もノートの本文も送信しない');
+  const events = calls.filter(c => c.name === 'next_count').map(c => c.args);
+  assert.ok(['think','view','q_open','next_tap','note_after','stop'].every(ev => events.some(e => e.p_event === ev)));
+  assert.ok(events.every(e => Object.keys(e).every(k => ['p_event','p_src','p_side'].includes(k))));
+});
+
