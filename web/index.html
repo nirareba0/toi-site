@@ -568,6 +568,9 @@ function fillNew(s){ s.adultSaved=s.adultSaved||[]; s.homeHint=s.homeHint||{}; s
   s.metrics.flow=Object.assign({shown:0,backs:0,stops:0,think:0,thinkAfterBack:0,saves:0,picks:0,thinkList:0},s.metrics.flow||{});
   s.opened=s.opened||{}; s.acks=s.acks||{}; s.adultMode="list"; if(s.adultTab==="read") s.adultTab="today"; s.questions=[]; s.adultThanks=[]; return s; }
 fillNew(S);
+// 2周目の端末に残っている分は今回の表示にだけ使う。以後、問いごとの返事数は保存しない。
+const readReplyCounts=new Map(Object.entries(S.rdN||{}));
+delete S.rdN;
 // 問い・返事・お礼はサーバーのもの。端末には残さない
 function save(){ try{ const o=Object.assign({},S); delete o.questions; delete o.adultThanks; delete o.newThanks; localStorage.setItem(KEY,JSON.stringify(o)); }catch(e){} }
 
@@ -610,8 +613,7 @@ async function loadCounts(){
 // 読み切った: 問いの1文と、返事（と古典の言葉）の終わりまでが画面に出ていた。はじめてなら端末に覚え、「読み切った」を +1（その訪問で1回）
 // 「読み切った」の数は、前に読んだ問いでも、この訪問で読み切ればその訪問の分に入る（3つ目で read3）
 function gotRead(id){ if(!id||S.entry==="staff"||!RDM||!LS) return; trk("readEnd",id); RDM.markRead(LS,id);
-  // 読み切ったときの返事の数を、この端末にだけ覚える（あとで返事がふえた問いを、また先に出すため。送らない・見せない）
-  const q=S.questions.find(x=>x.id===id); if(q){ const n=q.replies.filter(r=>r.status==="live").length; S.rdN=S.rdN||{}; if(S.rdN[id]!==n){ S.rdN[id]=n; save(); } } }
+  const q=S.questions.find(x=>x.id===id); if(q) readReplyCounts.set(id,liveN(q)); }
 // 開いて読む画面: 返事の終わりの印（data-rd）が1秒見えていたら読み切った
 let rdObs=null, viewObs=null; const rdT={};
 function armReads(){ Object.keys(rdT).forEach(k=>{ clearTimeout(rdT[k]); delete rdT[k]; }); if(rdObs){ rdObs.disconnect(); rdObs=null; }
@@ -646,7 +648,8 @@ function buildQuestions(){
     const origin=x.has_asker?"web":x.source==="paper"?"paper":"borrowed";
     return {id:x.id,feel:feelOf(x.feel),rawFeel:x.feel||"",theme:x.theme_label||"",origin,text:x.body,from:"",credit:x.credit||"",mine:!!x.mine||!!m,status:"live",hasAsker:!!x.has_asker,replies:answers.map(a=>conv(a,myR.has(a.id)))}; });
   SV.mine.questions.forEach(m=>{ if(out.some(q=>q.id===m.id)) return;
-    out.push({id:m.id,feel:feelOf(m.feel),text:m.body,from:"",mine:true,status:m.status,holdWhy:whyOf("question",m.reason).text,holdFrom:whyOf("question",m.reason).from,holdCode:m.reason||"",hasAsker:true,replies:[]}); });
+    out.push({id:m.id,feel:feelOf(m.feel),text:m.body,from:"",mine:true,status:m.status,holdWhy:whyOf("question",m.reason).text,holdFrom:whyOf("question",m.reason).from,holdCode:m.reason||"",hasAsker:true,
+      replies:m.status==="live"?(m.answers||[]).map(a=>conv(a,myR.has(a.id))):[]}); });
   SV.mine.replies.forEach(r=>{ if(r.status==="live") return; let q=out.find(x=>x.id===r.question_id);
     if(!q){ q={id:r.question_id,feel:"nande",text:r.question_body,from:"",mine:false,status:"gone",hasAsker:false,replies:[]}; out.push(q); }
     q.replies.push({id:r.id,text:r.body,from:"地域の大人",mine:true,status:r.status,holdWhy:whyOf("answer",r.reason).text,holdFrom:whyOf("answer",r.reason).from,ack:!!S.acks[r.id]}); });
@@ -1047,7 +1050,7 @@ let tWatch=null, watchT=null, WOR=null; const W_N=7;
 const wRead=()=>{ try{ if(RDM&&LS) return RDM.readIds(LS); const a=JSON.parse(localStorage.getItem("toi.read")||"[]"); return Array.isArray(a)?a.filter(x=>typeof x==="string"):[]; }catch(e){ return []; } };
 // 読み切ったあとに返事がふえた問いは、まだ読んでいない問いと同じに扱う（読み切ったときの返事の数は、この端末の中にだけ置く。送らない・見せない）
 const liveN=q=>q.replies.filter(r=>r.status==="live").length;
-const grew=q=>!!q&&S.rdN!=null&&S.rdN[q.id]!=null&&liveN(q)>S.rdN[q.id];
+const grew=q=>!!q&&readReplyCounts.has(q.id)&&liveN(q)>readReplyCounts.get(q.id);
 const readNow=()=>{ const g=new Set(S.questions.filter(grew).map(q=>q.id)); return wRead().filter(id=>!g.has(id)); };
 function watchPick(first,skip){ const pool=tbCards(), sk=new Set(skip||[]);
   if(WOR) return WOR.watchOrder(pool,{first,skip:[...sk],read:readNow(),hasAi:q=>!!aiOf(q),n:W_N});
@@ -1170,9 +1173,11 @@ function teenBrowseView(){
 function tbOwnSheet(qid){ const q=S.questions.find(x=>x.id===qid); if(!q) return;
   // 1押しで、読んだ問いの1文つきの書く欄が開く。下の口は2つだけ（ノートに残す・自分の「なんで？」を書く）。とじるは上の帯
   openSheet('<div class="quote">読んだ問い<br><b>'+esc(q.text)+'</b></div><div class="prompt"><label for="ownText">読んで、どう思った？</label><textarea class="box" id="ownText" maxlength="160" placeholder="そうかな、と思ったところでもいい"></textarea></div><div id="crisisSlot"></div>'+
+    '<p class="help" id="ownLength" hidden>ノートにはこのまま残せるよ。自分の問いにするなら、80字まで。</p>'+
     '<div class="sec"><button type="button" class="btn btn-primary" id="saveOwn" disabled>ノートに残す</button><button type="button" class="btn btn-secondary" data-ask-source="'+q.id+'">自分の「なんで？」を書く →</button></div>'+
     '<p class="help">ノートは自分だけ。読んだ問いの1文といっしょに残る。「なんで？」にしたら、出すかどうかはあとで決める。</p>'+softLine(),"ここから書く");
-  const ta=$("#ownText"), b=$("#saveOwn"); ta.addEventListener("input",()=>{ b.disabled=!ta.value.trim(); });
+  const ta=$("#ownText"), b=$("#saveOwn"); ta.setAttribute("aria-describedby","ownLength");
+  ta.addEventListener("input",()=>{ b.disabled=!ta.value.trim(); $("#ownLength").hidden=ta.value.trim().length<=80; });
   b.onclick=()=>{ const v=ta.value.trim(); if(!v) return;
     S.teenNotes.push({id:uid("n"),date:"きょう",ts:Date.now(),feel:"nande",before:0,after:0,q:"みんなの問いを読んで",read:q.text,ans:"",own:v,sent:false,flag:shows(v)}); save();
     trk("note");
@@ -1628,7 +1633,9 @@ document.addEventListener("click",e=>{
   if(t.dataset.askSource){
     const source=tbCards().find(q=>q.id===t.dataset.askSource); if(!source) return;
     // 書く欄（シート）から来たとき: そこに書いた自分の言葉は持っていく（読んだ問いの文は写さない。人の問いを自分の問いとして出せないように）
-    const own=$("#ownText"), mine=own?own.value.trim().slice(0,80):""; if($("#layer").innerHTML) closeSheet();
+    const own=$("#ownText"), mine=own?own.value.trim():"";
+    if(mine.length>80){ own.focus(); return; }
+    if($("#layer").innerHTML) closeSheet();
     S.tf=newTf("nande",true); S.tf.free=true; S.tf.q=mine;
     readingDraft={flow:S.tf,id:source.id}; WHAT=""; tBrowse=null; tWatch=null;
     S.teenTab="feel"; save(); render(); window.scrollTo(0,0); return;

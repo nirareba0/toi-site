@@ -87,6 +87,10 @@ async function walk(question, reply) {
   check(get('#saveOwn').disabled, '空のままノートに残さない');
   check(shown(doc.querySelectorAll('#layer .inner > .sec > button')).length === 2, '書く欄の口は2つ（ノートに残す・自分の問い）');
   layout();
+  const longThought = 'あ'.repeat(80) + '消えたい';
+  fill('#ownText', longThought);
+  click('#layer [data-ask-source]');
+  check(get('#ownText')?.value === longThought && !get('#ownLength').hidden && get('#layer .crisis'), '長い感想の末尾と相談先を残し、自分で短くできる');
   fill('#ownText', '好きでも迷うんだ');
   click('#saveOwn');
   click('.tbq [data-tbown]');
@@ -184,6 +188,7 @@ async function walk(question, reply) {
   // 読み切ったあとに返事がふえた問いは、また先に（読み切ったときの返事の数は、端末の中だけ）
   await reopen(state => { state.rdN = { q: 0 }; });
   check(get('.teen-opening strong').textContent === question && get('.teen-opening .go').textContent.includes('新しい返事'), '返事がふえた問いを、また先に');
+  check(!('rdN' in JSON.parse(win.localStorage.getItem(KEY))), '前の版の返事数は保存し直さない');
 
   // 届けた問いのようすが、開いてすぐの1画面で分かる（確かめています → 載った！／今は載せません）。みんなの問いも同じ1画面に残る
   const mine = async state => { await fetch('/__mine?state=' + state); await reopen(() => {}); return get('.mine-top'); };
@@ -195,6 +200,8 @@ async function walk(question, reply) {
   layout();
   strip = await mine('live');
   check(strip.textContent.includes('載った！'), '載った');
+  strip = await mine('answered');
+  check(strip.textContent.includes('返事が届いています') && get('[data-open="m1:a1"]'), '公開一覧の範囲外にある自分の問いにも、承認済みの封筒が届く');
   strip = await mine('held');
   check(strip.textContent.includes('今は載せません') && strip.querySelector('.crisis'), '載せないときは、理由と相談先をそのまま');
   layout();
@@ -238,7 +245,8 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
       for await (const part of req) data += part;
       calls.push({ name, args: JSON.parse(data) });
       const answers = [{ id:'r', role:'地域の大人', body:reply }];
-      const sent = mineState ? [{ id:'m1', body:'なんで自分の問いは、すぐ載らないんだろう', feel:'moyamoya', status:mineState, reason:mineState === 'held' ? 'support' : null, answers:[] }] : [];
+      const answered = mineState === 'answered';
+      const sent = mineState ? [{ id:'m1', body:'なんで自分の問いは、すぐ載らないんだろう', feel:'moyamoya', status:answered ? 'live' : mineState, reason:mineState === 'held' ? 'support' : null, answers:answered ? [{id:'a1', role:'地域の大人', body:reply}] : [] }] : [];
       const values = {
         next_questions: [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]},
           ...(extra ? [{id:'n',feel:'tsukare',body:'なんで休みの日も、つかれてるんだろう',answers:[]}] : [])],
