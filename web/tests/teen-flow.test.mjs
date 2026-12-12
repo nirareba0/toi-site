@@ -65,12 +65,21 @@ async function walk(question, reply) {
   layout();
   click('.end-reading [data-next]');
   check(get('.others').textContent.includes(reply), '同じ問いの返事');
-  click('.tbq details.why summary');
-  click('[data-tbown]');
+  // 読んだその場に、たたまれていない書く口が1つ（問いの名前つき）。次の一歩は「書く・次の問い」の2つまでで、同じ並びに「きょうはここまで」
+  const shown = list => [...list].filter(el => el.getBoundingClientRect().height);
+  const steps = shown(doc.querySelectorAll('.tbq > button'));
+  check(steps.length === 3 && steps[0].matches('[data-tbown]') && steps[1].matches('[data-next]') && steps[2].matches('[data-act=readDone]'), '読んだ所の次の一歩は2つまで');
+  check(!get('.tbq details') && steps[0].textContent.includes(question.slice(0, 6)), '書く口はたたまず、問いの名前つき');
+  click('.tbq [data-tbown]');
+  check(get('#layer .quote').textContent.includes(question), '書く欄に読んだ問いの1文');
+  check(get('#saveOwn').disabled, '空のままノートに残さない');
+  check(shown(doc.querySelectorAll('#layer .inner > .sec > button')).length === 2, '書く欄の口は2つ（ノートに残す・自分の問い）');
+  layout();
   fill('#ownText', '好きでも迷うんだ');
   click('#saveOwn');
-  click('.tbq details.why summary');
-  click('[data-ask-source]');
+  click('.tbq [data-tbown]');
+  click('#layer [data-ask-source]');
+  check(!get('#layer').innerHTML, '書く欄をとじて進む');
   check(get('.quote').textContent.includes(question) && get('#tQ').value === '', '読んだ問いと自分の問いを分ける');
   fill('#tQ', 'なんで夜は長く感じるんだろう');
   click('[data-act=tnext]');
@@ -94,6 +103,14 @@ async function walk(question, reply) {
   check(cards().length > 0 && cards().length <= 7, '見る欄の区切り');
   check(cards().at(-1).querySelector('.watch-next').textContent.includes('ひと区切り'), '最後の先に架空の問いはない');
   check(!get('[data-rr]') && !get('[data-act=twMore]'), '読了率・使い切った問いの再表示');
+  // 見る欄の1枚: 次の一歩は2つまで。読むものがぜんぶ出ている札は「ここから書く」、まだ読むもの（古典の言葉）がある札は「読む」を残す
+  const acts = id => shown(doc.querySelectorAll('.wcard[data-wid="' + id + '"] .wact > button')).map(el => el.className.match(/w-read|w-write|watch-next/)[0]).join(' ');
+  for (let i = 0; i < 80 && acts('s') !== 'w-read watch-next'; i++) await pause(25);   // 古典の言葉の読みこみを待つ
+  check(acts('q') === 'w-write watch-next', '読み切れる札には、書く口 ' + acts('q'));
+  check(acts('s') === 'w-read watch-next', '読むものが残る札には、読む口 ' + acts('s'));
+  doc.querySelector('.wcard[data-wid="q"] .w-write').click();
+  check(get('#layer .quote').textContent.includes(question), '見る欄からも、問いの1文つきで書く欄');
+  click('[data-act=sheetClose]');
   // 「次の問い ↓」を押して、1枚ずつ区切りの1枚まで進む
   const atEnd = () => Math.abs(get('#watch').scrollTop - cards().length * get('#watch').clientHeight) < 3;
   for (let i = 0; i < 40 && !atEnd(); i++) {
@@ -126,7 +143,8 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
       return send(type, await readFile(new URL(filename, web)));
     }
     if (url.pathname === '/js/config.js') return send('text/javascript', 'export const SUPABASE_URL=location.origin, SUPABASE_ANON_KEY="local";');
-    if (url.pathname === '/data/perspectives.json') return send('application/json', '{"v":2,"items":{}}');
+    // 返事の無い問い s には、古典の言葉を1つ（見る欄の「読む」が残る札を作るため）
+    if (url.pathname === '/data/perspectives.json') return send('application/json', JSON.stringify({ v: 2, items: { s: { voices: [{ key: 'kenko', name: '兼好', text: 'つれづれなるままに', ref: '徒然草 序段' }] } } }));
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.split('/').at(-1);
       let data = '';
