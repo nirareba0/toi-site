@@ -144,6 +144,7 @@ async function walk(question, reply) {
     if (next.dataset.wid) check(forward[1].textContent.includes(next.querySelector('.wq').textContent), '次の問いの全文を先に');
   }
   click('.wcard[data-wid="q"] .w-read');
+  click('#roleSlot [data-role=teen]');
   check(get('.tbq .others').textContent.includes(reply) && get('#ownText') && get('.tbq .t').textContent === question, '1押しで返事と、この問いから書ける欄');
   check(!get('.own-actions').getBoundingClientRect().height, '読むだけなら、書いたあとの選択は出さない');
   fill('#ownText', '自分なら途中で考えが変わるかも');
@@ -189,6 +190,16 @@ async function walk(question, reply) {
   const before = order();
   click('#bnav [data-act=twatch]');
   check(get('#watch') && order() === before, 'もう見る欄にいるときは、並べ直さない');
+  const [first, second] = cards(), firstId = first.dataset.wid, secondId = second.dataset.wid;
+  check(secondId === 'q' && first.querySelector('.watch-next').textContent.includes('人の返事あり'), '返事がまだの札から、次に読める人の返事が見える');
+  click('.wcard[data-wid="' + firstId + '"] .w-read');
+  check(get('.tbq [data-next]').dataset.next === secondId, '開いても、札で予告した次の問いが変わらない');
+  click('.tbq [data-next]');
+  check(get('.tbq .others').textContent.includes(reply), '予告した人の返事に1押し');
+  click('[data-act=tbClose]');
+  check(Math.round(get('#watch').scrollTop / get('#watch').clientHeight) === 1, '読み進めた札の位置にもどる');
+  cards().at(-1).querySelector('.w-read').click();
+  check(!get('.tbq [data-next]') && get('[data-act=readDone]'), '最後の問いを開いても前の札へループしない');
   click('#bnav [data-tab=home]');
   await fetch('/__extra?on=0');
   win.localStorage.setItem('toi.read', JSON.stringify(['q']));
@@ -218,6 +229,17 @@ async function walk(question, reply) {
   await reopen(state => { state.teenTab = 'feel'; state.tf = { step:6, feel:'nande', direct:true, before:0, tpl:0, parts:[], free:true, q:old, ans:'', after:0, sending:true, stop:false, counted:false }; }, '#sendQ');
   check(get('#sendQ') && get('#sendQ').value === old && get('#doSend') && get('[data-fin=keep]'), '前の版の途中の端末でも、問いができた1枚');
   layout();
+  click('[data-fin=keep]');
+  for (let i = 0; i < 100 && !get('.end-reading'); i++) await pause(25);
+  check(get('.end-reading .other')?.textContent.includes(reply), '書き終えた所では、過去に読了した人の返事も空の問いより先に');
+  await fetch('/__empty?on=1');
+  await reopen(() => {}, '#noteSec');
+  click('#bnav [data-wnav]');
+  check(!get('.wcard'), '公開一覧が空なら札を作らない');
+  await fetch('/__empty?on=0');
+  doc.dispatchEvent(new Event('visibilitychange'));
+  for (let i = 0; i < 100 && !get('.wcard'); i++) await pause(25);
+  check(get('.wcard .w-read'), '読み込み中に見る欄を開いても、届いた札をその場に出す');
 }
 
 test('中高生が問いから入り、書く・読む・自分の問いを書く・区切る（390px）', {
@@ -227,6 +249,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
   const calls = [];
   let mineState = '';   // この端末で届けた問いのようす（'' ＝届けていない／pending／live／held）。歩く側が /__mine で切り替える
   let extra = false;    // 返事も古典の言葉も無い問い n を足すか。歩く側が /__extra で切り替える
+  let emptyList = false;
   const files = new Map([
     ['/', ['index.html', 'text/html']], ['/assets/mark-kamo.png', ['assets/mark-kamo.png', 'image/png']],
     ...['counts', 'reads', 'experiments', 'watch'].map(name => [`/js/${name}.mjs`, [`js/${name}.mjs`, 'text/javascript']]),
@@ -246,6 +269,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
     if (url.pathname === '/data/perspectives.json') return send('application/json', JSON.stringify({ v: 2, items: { s: { voices: [{ key: 'kenko', name: '兼好', text: 'つれづれなるままに', ref: '徒然草 序段' }] } } }));
     if (url.pathname === '/__mine') { mineState = url.searchParams.get('state') || ''; return send('text/plain', 'ok'); }
     if (url.pathname === '/__extra') { extra = url.searchParams.get('on') === '1'; return send('text/plain', 'ok'); }
+    if (url.pathname === '/__empty') { emptyList = url.searchParams.get('on') === '1'; return send('text/plain', 'ok'); }
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.split('/').at(-1);
       let data = '';
@@ -255,7 +279,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
       const answered = mineState === 'answered';
       const sent = mineState ? [{ id:'m1', body:'なんで自分の問いは、すぐ載らないんだろう', feel:'moyamoya', status:answered ? 'live' : mineState, reason:mineState === 'held' ? 'support' : null, answers:answered ? [{id:'a1', role:'地域の大人', body:reply}] : [] }] : [];
       const values = {
-        next_questions: [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]},
+        next_questions: emptyList ? [] : [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]},
           ...(extra ? [{id:'n',feel:'tsukare',body:'なんで休みの日も、つかれてるんだろう',answers:[]}] : [])],
         next_mine: { questions:sent, replies:[{id:'held', question_id:'q', status:'held', body:'確認中の返事'}], thanks:[] }, next_experiments_on:[],
       };
