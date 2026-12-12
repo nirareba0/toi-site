@@ -51,8 +51,8 @@ footer{font-size:var(--fs-13);color:var(--muted);display:flex;flex-direction:col
 .gate{position:relative;display:block;height:348px;border-radius:var(--r-sheet);overflow:hidden;text-decoration:none;color:var(--on-night);
   background:var(--night-bg);box-shadow:0 10px 28px rgba(18,32,90,.28)}
 .gate svg.g-sky{position:absolute;inset:0;width:100%;height:100%;display:block}
-.gate::after{content:"";position:absolute;left:0;right:0;bottom:0;z-index:1;height:206px;background:linear-gradient(180deg,rgba(11,19,53,0),rgba(11,19,53,.92) 44%);pointer-events:none}
-.g-eye{position:absolute;left:18px;top:14px;z-index:2;font:700 var(--fs-12)/1.2 var(--heading);letter-spacing:.14em;color:var(--yellow)}
+.gate::after{content:"";position:absolute;left:0;right:0;bottom:0;z-index:1;height:calc(var(--th,114px) + 92px);background:linear-gradient(180deg,rgba(11,19,53,0),rgba(11,19,53,.92) 40%);pointer-events:none}
+.g-eye{position:absolute;left:18px;top:14px;z-index:2;font:700 var(--fs-12)/1.2 var(--heading);letter-spacing:.14em;color:var(--yellow);text-shadow:0 0 6px rgba(11,19,53,.95),0 0 12px rgba(11,19,53,.8)}
 .g-star{position:absolute;left:0;top:0;width:0;height:0}
 .g-star .sp{position:absolute;left:-14px;top:-14px}
 .g-star:not(.has) .sp{left:-9px;top:-9px}
@@ -503,17 +503,22 @@ const saveRead=()=>store.set("lookb.read",JSON.stringify(Object.keys(S.read)));
 const allRead=()=>lit.every(L=>isRead(L.i));
 
 /* ---------- 入口の1枚 ---------- */
-function renderGate(){
+// tt: 問いの字のかたまりの上端（2回目だけ）。問いが2〜3行になって主役の星や札にかかるとき、空を上へ寄せて描き直す
+function renderGate(tt){
   const g=el.gate,bi=bundleIdx(),ids=M.bundles[bi],E=M.edges[bi];
   const nb=new Map(ids.map(i=>[i,[]]));E.forEach(e=>{nb.get(e.a).push(e.b);nb.get(e.b).push(e.a)});
-  let hero=M.heroes[bi];if(isRead(hero)){const u=ids.find(i=>!isRead(i)&&st(i).body.length<=30);if(u!==undefined)hero=u}
+  // 主役を読んだあとは、まだ読んでいない短い問いに替える（重い言葉のある問いは入口に出さない）
+  let hero=M.heroes[bi];if(isRead(hero)){const u=ids.find(i=>!isRead(i)&&!st(i).heavy&&st(i).body.length<=22);if(u!==undefined)hero=u}
   // 入口に名前（1語）を添える星: 主役から線でつながる星
   const pick=[hero];const add=i=>{if(pick.indexOf(i)<0&&pick.length<6)pick.push(i)};
   nb.get(hero).forEach(add);pick.slice(1).forEach(j=>nb.get(j).forEach(add));
-  const gw=g.clientWidth||358,gh=g.clientHeight||348,area={x:40,y:44,w:gw-120,h:gh-44-196};
+  const gw=g.clientWidth||358,gh=g.clientHeight||348,lim=tt?tt-12:gh-196,area={x:40,y:44,w:gw-120,h:Math.max(30,(tt?tt-38:gh-196)-44)};
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pick.forEach(i=>{const s=st(i);x0=Math.min(x0,s.x);x1=Math.max(x1,s.x);y0=Math.min(y0,s.y);y1=Math.max(y1,s.y)});
   const s=clamp(Math.min(area.w/Math.max(x1-x0,60),area.h/Math.max(y1-y0,60)),0.34,0.62);
-  const tx=area.x+area.w/2-(x0+x1)/2*s,ty=area.y+area.h/2-(y0+y1)/2*s,X=p=>p.x*s+tx,Y=p=>p.y*s+ty;
+  let tx=area.x+area.w/2-(x0+x1)/2*s,ty=area.y+area.h/2-(tt?st(hero).y:(y0+y1)/2)*s;
+  // 主役の星は、必ず入口の中の、字にかからない高さに置く
+  {const hx=st(hero).x*s+tx,hy=st(hero).y*s+ty,yMax=Math.max(64,(tt?tt-12:gh-166)-34);tx+=clamp(hx,60,gw-60)-hx;ty+=clamp(hy,64,yMax)-hy}
+  const X=p=>p.x*s+tx,Y=p=>p.y*s+ty;
   const inV=p=>X(p)>-20&&X(p)<gw+20&&Y(p)>-20&&Y(p)<gh+20;
   let h='<svg class="g-sky" viewBox="0 0 '+gw+' '+gh+'" aria-hidden="true"><g class="fig">';
   M.fig.forEach(e=>{const a=st(e.a),b=st(e.b);if(inV(a)||inV(b))h+='<line x1="'+f(X(a))+'" y1="'+f(Y(a))+'" x2="'+f(X(b))+'" y2="'+f(Y(b))+'" stroke="'+color(e.a)+'"/>'});
@@ -526,10 +531,10 @@ function renderGate(){
   // 先に光る星の場所を全部おさえてから、語の札を置く。どこに置いても重なる札は出さない
   ids.forEach(i=>{const p=st(i);if(i!==hero&&inV(p))placed.push({x:X(p)-12,y:Y(p)-12,w:24,h:24,i:i})});
   placed.push({x:0,y:0,w:150,h:38});// 「問いの星座」の字
-  ids.forEach(i=>{const p=st(i);if(!inV(p))return;const px=X(p),py=Y(p),lab=i!==hero&&pick.indexOf(i)>=0&&p.word&&!p.heavy&&py<gh-190;
+  ids.forEach(i=>{const p=st(i);if(!inV(p))return;const px=X(p),py=Y(p),lab=i!==hero&&pick.indexOf(i)>=0&&p.word&&!p.heavy&&py<lim+6;
     let lb="";
     if(lab){const w=p.word.length*14+20,hh=24,c=[[16,-hh/2],[-16-w,-hh/2],[-w/2,16],[-w/2,-16-hh],[13,9],[-13-w,9],[13,-9-hh],[-13-w,-9-hh],[26,-hh/2],[-26-w,-hh/2]];let best=c[0],bs=1e9;
-      c.forEach((o,k)=>{const r={x:px+o[0],y:py+o[1],w:w,h:hh};let sc=k*0.1;if(r.x<6||r.x+w>gw-6)sc+=9;if(r.y<8||r.y+hh>gh-196)sc+=5;placed.forEach(q=>{if(q.i!==i&&r.x<q.x+q.w&&q.x<r.x+r.w&&r.y<q.y+q.h&&q.y<r.y+r.h)sc+=4});if(sc<bs){bs=sc;best=o}});
+      c.forEach((o,k)=>{const r={x:px+o[0],y:py+o[1],w:w,h:hh};let sc=k*0.1;if(r.x<6||r.x+w>gw-6)sc+=9;if(r.y<8||r.y+hh>lim)sc+=5;placed.forEach(q=>{if(q.i!==i&&r.x<q.x+q.w&&q.x<r.x+r.w&&r.y<q.y+q.h&&q.y<r.y+r.h)sc+=4});if(sc<bs){bs=sc;best=o}});
       if(bs<3){placed.push({x:px+best[0],y:py+best[1],w:w,h:hh});lb='<span class="lb" style="transform:translate('+f(best[0])+'px,'+f(best[1])+'px)">'+esc(p.word)+'</span>'}}
     h+='<span class="g-star'+(p.ans.length?' has':'')+(i===hero?' hero':'')+'" style="transform:translate('+f(px)+'px,'+f(py)+'px);color:'+color(i)+'"><span class="sp" style="--d:'+p.d+'s;--o:-'+p.o+'s">'+SP+'</span>'+lb+'</span>'});
   const H=st(hero);
@@ -537,6 +542,8 @@ function renderGate(){
   g.innerHTML=h;g.setAttribute("aria-label","問いの星座をひらく。今夜、光ってる問い: "+H.body);
   // 主役の星から、下の問いの1文へ点線を引く（この星が、この問い）
   const cap=$(".g-cap",g),txt=$(".g-txt",g);
+  if(txt&&!tt&&(Y(H)+30>txt.offsetTop-6||lim>txt.offsetTop-8))return renderGate(txt.offsetTop);
+  if(txt)g.style.setProperty("--th",txt.offsetHeight+"px");// 字の後ろを暗くする帯は、字の高さに合わせる
   if(cap&&txt){const cy=txt.offsetTop+cap.offsetTop+cap.offsetHeight/2,hx=X(H),hy=Y(H);
     const ex=26,ey=cy-17;
     txt.insertAdjacentHTML("beforebegin",'<svg class="g-sky" style="z-index:2" viewBox="0 0 '+gw+' '+gh+'" aria-hidden="true"><path class="g-leader" d="M'+f(hx)+' '+f(hy+30)+' C'+f(hx)+' '+f(ey-20)+' '+f(Math.max(ex+50,hx*0.4))+' '+f(ey-26)+' '+ex+' '+f(ey)+'"/><circle cx="'+ex+'" cy="'+f(ey)+'" r="2.6" fill="#fff"/></svg>');}
