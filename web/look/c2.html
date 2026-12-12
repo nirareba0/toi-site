@@ -275,7 +275,7 @@ const HOOKS={"32222949":[0,3],"37483554":[23,3],"41624909":[0,4],"95761265":[0,2
 // 重い問い（静かに組む・色も付けない・相談先の1行を添える）。人が印を付けた
 const QUIET=["21e71123","a8b93fcf","72c84db5","f812c007","3a4ab1d1","4a8e5a16","0159451f"];
 // 悩みの問い（語を巨大にしない。全文を落ち着いた大きさで、語は色だけ）。人が選んだ。迷うものは、こちらに入れた
-const WORRY=["4eb9b6d0","810661a2","a0508512","37483554","91f7e6af","ea54f012","5b37c491","4fcb2f65","f5ab0c33","4adaae05","5dbdf495","cac8ddb5","d175d7a9","bcd27413","0c82ca73","32222949","b8b7d017","dcbf6080","d1b366ca","42d07364","dcd3ac86","cb2070bf","91c11985","6b7de515","41624909","2545a8be","609db96c"];
+const WORRY=["4eb9b6d0","810661a2","a0508512","37483554","e7be11ca","91f7e6af","23e0c3bf","7c446777","ea54f012","5b37c491","4fcb2f65","f5ab0c33","4adaae05","5dbdf495","cac8ddb5","d175d7a9","bcd27413","0c82ca73","32222949","b8b7d017","dcbf6080","d1b366ca","42d07364","dcd3ac86","cb2070bf","91c11985","6b7de515","41624909","2545a8be","c1c7dc82","609db96c","822f947a","327f4578"];
 const SOFT="つらいとき: あなたのいばしょ（チャット・24時間）／24時間子供SOSダイヤル 0120-0-78310";
 const N=7; // 1束の枚数。7枚で区切りの1枚（本体の見る欄と同じ）
 const MARK="../assets/mark-kamo.png";
@@ -365,7 +365,7 @@ function prep(d){
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
 
 // 1束（7枚まで）を選ぶ。この訪問で見た問いは並べない。返事のある問いが先。
-// 大きい1語と静かな1枚を交互に（1枚目は大きい1語）。静かな1枚が多く残っているときだけ、2枚続けてよい（1束に1回）。重い問いは1束に1枚まで・4枚目から・前後は大きい1語
+// 大きい1語と静かな1枚を交互に（1枚目は大きい1語）。静かな1枚が多く残っているときだけ、2枚続けてよい（1束に1回・最初の束ではしない＝開いてすぐの7枚は大きい1語を4枚に保つ）。重い問いは1束に1枚まで・4枚目から・前後は大きい1語
 function pickBundle(){
   const pool=order.filter(q=>!seen.has(q.id)); if(!pool.length) return [];
   const rank=q=>q.replies.length?0:1, loud=q=>q.v==="loud";
@@ -376,13 +376,13 @@ function pickBundle(){
   while(out.length<N&&pool.length){
     const r0=rank(pool[0]), win=pool.filter(q=>rank(q)===r0), i=out.length, nL=win.filter(loud).length, nQ=win.length-nL;
     const th=q=>!prev||q.theme!==prev.theme, seal=q=>!(lastLoud&&lastLoud.n===1&&q.n===1); // となりは分野を変える。丸い判（1文字の語）は続けない
-    const quietOK=q=>q.v==="worry"||(q.v==="calm"&&!calm&&i>=3&&prev&&prev.v==="loud");
+    const quietOK=q=>q.v==="worry"||(q.v==="calm"&&!calm&&i>=3&&i<N-1&&prev&&prev.v==="loud"); // 重い問いは束の最後にも置かない（次が区切りの1枚になるので）
     let want="L";
     if(i>0&&prev.v==="loud") want=nQ?"Q":"L";
-    else if(i>0&&prev.v==="worry"&&!dbl&&nQ>nL&&!(i>=2&&out[i-2].v!=="loud")) want="Q2";
+    else if(i>0&&prev.v==="worry"&&!dbl&&seen.size>0&&nQ>nL&&!(i>=2&&out[i-2].v!=="loud")) want="Q2";
     const tests=i===0?[q=>plain(q)&&q.n<=3,q=>plain(q)&&q.n<=4,loud]:want==="L"?[q=>loud(q)&&th(q)&&seal(q),q=>loud(q)&&th(q),loud]:want==="Q"?[q=>quietOK(q)&&th(q),quietOK]:[q=>q.v==="worry"&&th(q),q=>q.v==="worry"];
     let c=null; for(const f of tests){ c=win.find(f); if(c) break; }
-    if(!c) c=win.find(loud)||win.find(q=>q.v==="worry")||win[0];
+    if(!c) c=win.find(loud)||win.find(q=>q.v==="worry")||pool.find(loud)||win[0]; // 重い問いしか残っていないときは、返事のまだ無い大きい1語を先に入れて、重い問いを4枚目以降に回す
     if(want==="Q2"&&c.v==="worry") dbl=true;
     out.push(c); pool.splice(pool.indexOf(c),1); if(c.v==="calm") calm=true; if(loud(c)) lastLoud=c; prev=c; }
   return out; }
