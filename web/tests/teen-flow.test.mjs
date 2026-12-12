@@ -22,7 +22,7 @@ const reply = '好きな仕事でも、今も迷う日がある。';
 // この関数はブラウザで実行する。画面にあるボタンと入力欄だけを使う。
 async function walk(question, reply) {
   const frame = document.querySelector('iframe');
-  const doc = frame.contentDocument;
+  let doc = frame.contentDocument;
   const get = selector => doc.querySelector(selector);
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   const click = selector => {
@@ -121,6 +121,24 @@ async function walk(question, reply) {
   check(atEnd(), '区切りまで移動 '+[get('#watch').scrollTop,cards().length,get('#watch').clientHeight,frame.contentWindow.matchMedia('(prefers-reduced-motion:reduce)').matches]);
   click('[data-wend]');
   check(get('#noteSec'), 'ここまでで終わる');
+
+  // ---- 2回目に開く（同じ端末・新しいタブ。その訪問の覚え sessionStorage は空）----
+  const win = frame.contentWindow, KEY = 'nandepost-next-v1';
+  const reopen = async change => {
+    const ls = win.localStorage, state = JSON.parse(ls.getItem(KEY)); change(state); ls.setItem(KEY, JSON.stringify(state));
+    win.sessionStorage.clear();
+    await new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); win.location.reload(); });
+    doc = frame.contentDocument;
+    for (let i = 0; i < 100 && !get('.teen-opening'); i++) await pause(25);
+  };
+  // 読み切った問い（端末の中の印）は、先頭に出さない
+  win.localStorage.setItem('toi.read', JSON.stringify(['q']));
+  await reopen(state => { state.rdN = { q: 1 }; });
+  check(get('.teen-opening strong').textContent !== question, '2回目の先頭は、まだ読んでいない問い');
+  layout();
+  // 読み切ったあとに返事がふえた問いは、また先に（読み切ったときの返事の数は、端末の中だけ）
+  await reopen(state => { state.rdN = { q: 0 }; });
+  check(get('.teen-opening strong').textContent === question && get('.teen-opening .go').textContent.includes('新しい返事'), '返事がふえた問いを、また先に');
 }
 
 test('中高生が問いから入り、書く・読む・自分の問いを書く・区切る（390px）', {

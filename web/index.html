@@ -600,7 +600,9 @@ async function loadCounts(){
   }catch(e){} }
 // 読み切った: 問いの1文と、返事（と古典の言葉）の終わりまでが画面に出ていた。はじめてなら端末に覚え、「読み切った」を +1（その訪問で1回）
 // 「読み切った」の数は、前に読んだ問いでも、この訪問で読み切ればその訪問の分に入る（3つ目で read3）
-function gotRead(id){ if(!id||S.entry==="staff"||!RDM||!LS) return; trk("readEnd",id); RDM.markRead(LS,id); }
+function gotRead(id){ if(!id||S.entry==="staff"||!RDM||!LS) return; trk("readEnd",id); RDM.markRead(LS,id);
+  // 読み切ったときの返事の数を、この端末にだけ覚える（あとで返事がふえた問いを、また先に出すため。送らない・見せない）
+  const q=S.questions.find(x=>x.id===id); if(q){ const n=q.replies.filter(r=>r.status==="live").length; S.rdN=S.rdN||{}; if(S.rdN[id]!==n){ S.rdN[id]=n; save(); } } }
 // 開いて読む画面: 返事の終わりの印（data-rd）が1秒見えていたら読み切った
 let rdObs=null, viewObs=null; const rdT={};
 function armReads(){ Object.keys(rdT).forEach(k=>{ clearTimeout(rdT[k]); delete rdT[k]; }); if(rdObs){ rdObs.disconnect(); rdObs=null; }
@@ -829,7 +831,7 @@ function teenOpening(watch=false){
   const q=pick?.q||tbCards()[0];
   if(!q) return "";
   const action=watch?'data-act="twatch" data-wfirst="'+q.id+'"':'data-next="'+q.id+'" data-nkind="teen" data-nfrom="home"';
-  return '<button type="button" class="paper teen-opening" '+action+'><span class="eyebrow">みんなの「なんで？」</span><strong>'+esc(q.text)+'</strong><span class="go">'+(watch?'ただ見る':q.replies.some(r=>r.status==="live")?'返事を読む':'この問いを読む')+' →</span></button>';
+  return '<button type="button" class="paper teen-opening" '+action+'><span class="eyebrow">みんなの「なんで？」</span><strong>'+esc(q.text)+'</strong><span class="go">'+(grew(q)?'新しい返事を読む':watch?'ただ見る':q.replies.some(r=>r.status==="live")?'返事を読む':'この問いを読む')+' →</span></button>';
 }
 function teenHome(){
   if(teenEnd) return teenEndView();
@@ -1018,9 +1020,14 @@ let tBrowse=null, readingDraft=null;
 // 並べ方は js/watch.mjs（12-05 本人「問いがループしているのと、回答がまだない問いは優先順位は下げたいね」）:
 // この訪問でもう見た問いは並べない → 返事のある問い → 古典の言葉だけ → まだ何も無い問い → 同じ段ではこの端末で読んでいない問いを先に
 let tWatch=null, watchT=null, WOR=null; const W_N=7;
-const wRead=()=>{ try{ return RDM&&LS?RDM.readIds(LS):[]; }catch(e){ return []; } };
+// この端末で読み切った問い（js/reads.mjs と同じ置き場所 toi.read）。部品が届く前でも読めるように、届いていなければ直接読む（開いてすぐの1画面目で、前に読んだ問いを先頭に出さないため）
+const wRead=()=>{ try{ if(RDM&&LS) return RDM.readIds(LS); const a=JSON.parse(localStorage.getItem("toi.read")||"[]"); return Array.isArray(a)?a.filter(x=>typeof x==="string"):[]; }catch(e){ return []; } };
+// 読み切ったあとに返事がふえた問いは、まだ読んでいない問いと同じに扱う（読み切ったときの返事の数は、この端末の中にだけ置く。送らない・見せない）
+const liveN=q=>q.replies.filter(r=>r.status==="live").length;
+const grew=q=>!!q&&S.rdN!=null&&S.rdN[q.id]!=null&&liveN(q)>S.rdN[q.id];
+const readNow=()=>{ const g=new Set(S.questions.filter(grew).map(q=>q.id)); return wRead().filter(id=>!g.has(id)); };
 function watchPick(first,skip){ const pool=tbCards(), sk=new Set(skip||[]);
-  if(WOR) return WOR.watchOrder(pool,{first,skip:[...sk],read:wRead(),hasAi:q=>!!aiOf(q),n:W_N});
+  if(WOR) return WOR.watchOrder(pool,{first,skip:[...sk],read:readNow(),hasAi:q=>!!aiOf(q),n:W_N});
   // 部品が読めないとき: 見ていない問いを、返事のある順に（となりの違いは見ない）
   const rk=q=>q.replies.some(r=>r.status==="live")?0:aiOf(q)?1:2, f=first?pool.find(q=>q.id===first):null;
   return [...(f?[f]:[]),...shuffleSeed(pool.filter(q=>q!==f&&!sk.has(q.id)),Math.floor(Math.random()*2**31)).sort((a,b)=>rk(a)-rk(b))].slice(0,W_N).map(q=>q.id); }
@@ -1089,14 +1096,17 @@ function tbShown(){ const rank=q=>q.replies.some(r=>r.status==="live")?0:aiOf(q)
 // 選ぶ順: 同じ気持ちから生まれた、ちがう分野の問い → まだ開いていない分野の問い → 同じ気持ち・同じ分野の、べつの問い。この訪問で開いた問いは出さない。
 // 数・連続・「あと◯問」は出さない。押さなくていい（やめる道を、となりに同じ大きさで置く）。理由の1行は、見たままの言い方だけにする
 const seenNow=()=>{ try{ return TRK?TRK.seen():[]; }catch(e){ return []; } };
-const teenRich=q=>q.replies.some(r=>r.status==="live")?12:aiOf(q)?1:0;       // 問いを出す側: 読めるものがある問いを先に
+// 問いを出す側: この端末でまだ読んでいない問い（と、読んだあとに返事がふえた問い）を先に。その中で、読めるものがある問いを先に。
+// 2回目に開いたとき、先頭が前回と同じ問い・同じ返事にならないように（rd＝読み切った問いの id。数や「未読」の札は出さない。変えるのは並びだけ）
+const teenRich=(q,rd)=>(rd&&rd.has(q.id)?0:20)+(q.replies.some(r=>r.status==="live")?12:aiOf(q)?1:0);
 const adultRich=q=>(q.hasAsker?1:0)+(q.replies.some(r=>r.status==="live")?0:1);    // 応える側: 問いを書いた子がいる・まだだれも応えていない問いを先に
 function nextPick(from,pool,opt){ opt=opt||{};
   const seen=new Set([...seenNow(),...(opt.skip||[]),from&&from.id||""]);
   const cand=pool.filter(q=>!seen.has(q.id)); if(!cand.length) return null;
   const done=new Set(S.questions.filter(q=>seen.has(q.id)&&q.theme).map(q=>q.theme));
   const far=q=>!!(from&&from.theme&&q.theme&&q.theme!==from.theme), same=q=>!!(from&&from.rawFeel&&q.rawFeel===from.rawFeel);
-  const score=q=>(far(q)?(same(q)?8:done.has(q.theme)?2:4):(same(q)?3:0))+(opt.rich?opt.rich(q):0);
+  const rd=new Set(readNow());
+  const score=q=>(far(q)?(same(q)?8:done.has(q.theme)?2:4):(same(q)?3:0))+(opt.rich?opt.rich(q,rd):0);
   const ranked=cand.map((q,i)=>[score(q),i,q]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]);
   const ties=ranked.filter(x=>x[0]===ranked[0][0]), q=ties[(opt.rot||0)%ties.length][2];
   const why=far(q)&&same(q)?'同じ「'+FEELS[q.feel].name+'」から生まれた、ちがう分野の問い':far(q)?'ちがう分野「'+q.theme+'」から':same(q)?'同じ「'+FEELS[q.feel].name+'」から生まれた、ほかの人の問い':(from&&from.theme&&q.theme===from.theme)?'同じ「'+q.theme+'」から、もう1つ':(opt.rich===teenRich&&from&&q.rawFeel&&q.rawFeel!==from.rawFeel)?'「'+FEELS[q.feel].name+'」から出た問い':'';
