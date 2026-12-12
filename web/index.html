@@ -441,6 +441,9 @@ footer{font-size:var(--fs-13);color:var(--muted);display:flex;flex-direction:col
 .watch-next .t{font-size:var(--fs-16);font-weight:700}
 .watch-next .go{margin-left:auto;white-space:nowrap;color:var(--blue)}
 .watch-next small{display:flex;justify-content:space-between;gap:8px;width:100%}
+@media(max-height:640px){
+  .watch-next .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
 .watch-editor{margin-top:6px}
 .watch-editor textarea{min-height:54px}
 .watch-editor [hidden],.tbq .nextq[hidden]{display:none}
@@ -917,12 +920,15 @@ function teenHome(){
   // 最初の1画面の上に、細い帯で置く（問いは1行・新しい順に2つまで・残りはたたむ）。載せない理由と相談先は、切らずにそのまま出す。自分の問いの数・返事の数は出さない
   function mineRow(q){ const got=q.replies.some(r=>r.status==="live"), st=q.status==="live"?(got?"live":"waiting"):q.status;
     return '<div class="mine-row"><span class="meta"><span class="eyebrow">届けた問い</span>'+(st==="live"?'<span class="pill live">返事が届いています</span>':statusPill(st))+'</span><span class="t">'+esc(q.text)+'</span>'+
-      (st==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>'+crisisCard():'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>'; }
+      (st==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>':'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>'; }
   function mineSec(){ if(!mine.length) return '';
     const at=new Map(SV.mine.questions.map((q,i)=>[q.id,i])), sent=mine.slice().sort((a,b)=>(at.has(a.id)?at.get(a.id):1e9)-(at.has(b.id)?at.get(b.id):1e9));
     const top=sent.slice(0,2), rest=sent.slice(2), f=top[0], waitingF=f.status==="live"&&!f.replies.some(r=>r.status==="live");
     const hint=f.status==="pending"?'載ったら、ここが変わる。':waitingF?'返事が来たら、ここに封筒が届く。':'';
+    const support=q=>q.status==="held"&&(q.holdCode==="agy:harm"||q.holdCode==="support");
+    // 過去の問いをたたんでも、相談先への道はたたまない。
     return '<section class="mine-top" aria-label="届けた問い">'+top.map(mineRow).join("")+(hint?'<p class="help">'+hint+'</p>':'')+
+      (sent.some(support)?crisisCard():'')+
       (rest.length?'<details class="why"><summary>前に届けた問い</summary><div class="sec">'+rest.map(mineRow).join("")+'</div></details>':'')+'</section>'; }
 }
 

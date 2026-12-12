@@ -222,6 +222,8 @@ async function walk(question, reply) {
   check(strip.textContent.includes('返事が届いています') && get('[data-open="m1:a1"]'), '公開一覧の範囲外にある自分の問いにも、承認済みの封筒が届く');
   strip = await mine('held');
   check(strip.textContent.includes('今は載せません') && strip.querySelector('.crisis'), '載せないときは、理由と相談先をそのまま');
+  strip = await mine('older-held');
+  check(strip.querySelector('details:not([open]) .mine-row') && strip.querySelector(':scope > .crisis')?.getBoundingClientRect().height, '前に届けた問いを開かずに相談先が読める');
   layout();
 
   // 前の版にあった「手直しの1枚」の途中（sending）で閉じた端末が開いても、問いができた1枚に出る（止まらない・勝手に送らない）
@@ -232,14 +234,18 @@ async function walk(question, reply) {
   click('[data-fin=keep]');
   for (let i = 0; i < 100 && !get('.end-reading'); i++) await pause(25);
   check(get('.end-reading .other')?.textContent.includes(reply), '書き終えた所では、過去に読了した人の返事も空の問いより先に');
-  await fetch('/__empty?on=1');
+  await fetch('/__list?mode=empty');
   await reopen(() => {}, '#noteSec');
   click('#bnav [data-wnav]');
   check(!get('.wcard'), '公開一覧が空なら札を作らない');
-  await fetch('/__empty?on=0');
+  await fetch('/__list?mode=long');
   doc.dispatchEvent(new Event('visibilitychange'));
   for (let i = 0; i < 100 && !get('.wcard'); i++) await pause(25);
   check(get('.wcard .w-read'), '読み込み中に見る欄を開いても、届いた札をその場に出す');
+  frame.height = '600';
+  await pause(80);
+  const card = cards()[0];
+  check(card.querySelector('.watch-next .t').textContent.length >= 70 && card.querySelector('.w-read').getBoundingClientRect().bottom <= card.querySelector('.wbody').getBoundingClientRect().bottom, '背の低い画面でも長い予告が全文を開くボタンを押し出さない');
 }
 
 test('中高生が問いから入り、書く・読む・自分の問いを書く・区切る（390px）', {
@@ -249,7 +255,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
   const calls = [];
   let mineState = '';   // この端末で届けた問いのようす（'' ＝届けていない／pending／live／held）。歩く側が /__mine で切り替える
   let extra = false;    // 返事も古典の言葉も無い問い n を足すか。歩く側が /__extra で切り替える
-  let emptyList = false;
+  let listMode = '';
   const files = new Map([
     ['/', ['index.html', 'text/html']], ['/assets/mark-kamo.png', ['assets/mark-kamo.png', 'image/png']],
     ...['counts', 'reads', 'experiments', 'watch'].map(name => [`/js/${name}.mjs`, [`js/${name}.mjs`, 'text/javascript']]),
@@ -269,7 +275,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
     if (url.pathname === '/data/perspectives.json') return send('application/json', JSON.stringify({ v: 2, items: { s: { voices: [{ key: 'kenko', name: '兼好', text: 'つれづれなるままに', ref: '徒然草 序段' }] } } }));
     if (url.pathname === '/__mine') { mineState = url.searchParams.get('state') || ''; return send('text/plain', 'ok'); }
     if (url.pathname === '/__extra') { extra = url.searchParams.get('on') === '1'; return send('text/plain', 'ok'); }
-    if (url.pathname === '/__empty') { emptyList = url.searchParams.get('on') === '1'; return send('text/plain', 'ok'); }
+    if (url.pathname === '/__list') { listMode = url.searchParams.get('mode'); return send('text/plain', 'ok'); }
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.split('/').at(-1);
       let data = '';
@@ -277,12 +283,15 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
       calls.push({ name, args: JSON.parse(data) });
       const answers = [{ id:'r', role:'地域の大人', body:reply }];
       const answered = mineState === 'answered';
-      const sent = mineState ? [{ id:'m1', body:'なんで自分の問いは、すぐ載らないんだろう', feel:'moyamoya', status:answered ? 'live' : mineState, reason:mineState === 'held' ? 'support' : null, answers:answered ? [{id:'a1', role:'地域の大人', body:reply}] : [] }] : [];
+      const held = mineState === 'held' || mineState === 'older-held';
+      const sent = mineState ? [{ id:'m1', body:'なんで自分の問いは、すぐ載らないんだろう', feel:'moyamoya', status:answered ? 'live' : held ? 'held' : mineState, reason:held ? 'support' : null, answers:answered ? [{id:'a1', role:'地域の大人', body:reply}] : [] }] : [];
+      if (mineState === 'older-held') sent.unshift(...['new1','new2'].map(id => ({ id, body:question, status:'pending', answers:[] })));
       const values = {
-        next_questions: emptyList ? [] : [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]},
+        next_questions: listMode === 'empty' ? [] : [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]},
           ...(extra ? [{id:'n',feel:'tsukare',body:'なんで休みの日も、つかれてるんだろう',answers:[]}] : [])],
         next_mine: { questions:sent, replies:[{id:'held', question_id:'q', status:'held', body:'確認中の返事'}], thanks:[] }, next_experiments_on:[],
       };
+      if (listMode === 'long') values.next_questions = ['long1','long2'].map(id => ({id, body:'帰り道に見える同じ空なのに、'.repeat(6), answers}));
       return send('application/json', JSON.stringify(values[name] ?? null));
     }
     res.writeHead(404).end();
