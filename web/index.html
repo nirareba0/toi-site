@@ -745,6 +745,8 @@ window.addEventListener("popstate",()=>{ if(navIgnore){ navIgnore=false; return;
 let lastStepKey="", lastRender=0;
 function render(){
   const inFlow=S.entry==="teen"&&S.teenTab==="feel";
+  // 見る欄: 描き直す前に、いま見ている1枚の位置を覚える（遅れて届いた読みこみで描き直しても、先頭へ戻さない）。並びを入れ替えた直後（fresh）は先頭から
+  if(tWatch){ const w=$("#watch"); if(w&&w.clientHeight&&!tWatch.fresh) tWatch.i=Math.max(0,Math.min(tWatch.ids.length,Math.round(w.scrollTop/w.clientHeight))); tWatch.fresh=false; }
   document.body.classList.toggle("flow",inFlow);
   const watching=S.entry==="teen"&&!inFlow&&!!tWatch&&!teenEnd&&!tBrowse; document.body.classList.toggle("watching",watching);
   const role=S.entry==="teen"||S.entry==="adult";
@@ -1669,7 +1671,7 @@ document.addEventListener("click",e=>{
   if(act==="tbClose"){ if(tWatch||!tBrowse.open.length) tBrowse=null; else tBrowse.open=[]; render(); window.scrollTo(0,0); }
   // 入り直したとき、この訪問で全部見ていたら、見た問いも並べる（自分で入り直したので。読んでいない問いが先）
   if(act==="readDone"){ count("stop"); tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
-  if(act==="twatch"){ teenEnd=null; tBrowse=null; const wf=t.dataset.wfirst||""; let ids=watchPick(wf,seenNow()); if(!ids.filter(id=>id!==wf).length) ids=watchPick(wf,[]); tWatch={ids,i:0,seen:[],tr:[]}; render(); }
+  if(act==="twatch"){ teenEnd=null; tBrowse=null; const wf=t.dataset.wfirst||""; let ids=watchPick(wf,seenNow()); if(!ids.filter(id=>id!==wf).length) ids=watchPick(wf,[]); tWatch={ids,i:0,seen:[],tr:[],fresh:true}; render(); }
   // 「きょうはここまで」で自分から終えたときだけ stop。
   if(act==="twClose"){ if(t.dataset.wend) count("stop"); tWatch=null; render(); window.scrollTo(0,0); }
   if(act==="twPrev"||act==="twNext"){
@@ -1681,7 +1683,7 @@ document.addEventListener("click",e=>{
       el.scrollTo({top:el.scrollTop+delta,behavior:RM?"auto":"smooth"});
     }
   }
-  if(act==="twMore"){ const sn=[...new Set([...tWatch.seen,...tWatch.ids])], ids=watchPick("",[...sn,...seenNow()]); if(!ids.length){ render(); return; } tWatch.seen=sn; tWatch.ids=ids; tWatch.i=0; render(); }
+  if(act==="twMore"){ const sn=[...new Set([...tWatch.seen,...tWatch.ids])], ids=watchPick("",[...sn,...seenNow()]); if(!ids.length){ render(); return; } tWatch.seen=sn; tWatch.ids=ids; tWatch.i=0; tWatch.fresh=true; render(); }
   if(act==="askFromAdult"){ aRun.end=null; aRun.homeNow=""; S.entry="teen"; S.teenTab="feel"; S.tf=newTf("nande",true); WHAT=""; save(); render(); window.scrollTo(0,0); }
   if(act==="tbShuffle"){ tBrowse.pin=null; tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
   if(act==="toggleOthers"){ openOthers=!openOthers; if(openOthers){ const q=curQ(); if(q) trk("question",q.id,q.theme,true); } render(); }

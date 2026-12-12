@@ -89,16 +89,19 @@ async function walk(question, reply) {
   check([...doc.querySelectorAll('.note-item')].some(el => el.textContent.includes(question) && el.textContent.includes('好きでも迷うんだ')), '読んだ問いと感想を一緒に残した');
   click('[data-act=twatch]');
   layout();
-  const cards = [...doc.querySelectorAll('.wcard:not(.wend)')];
-  check(cards.length > 0 && cards.length <= 7, '見る欄の区切り');
-  const last = cards.at(-1);
-  check(last.querySelector('.watch-next').textContent.includes('ひと区切り'), '最後の先に架空の問いはない');
+  // 遅れて届いた読みこみで画面が描き直されることがある。札は持ち回らず、そのつど取り直す
+  const cards = () => [...doc.querySelectorAll('.wcard:not(.wend)')];
+  check(cards().length > 0 && cards().length <= 7, '見る欄の区切り');
+  check(cards().at(-1).querySelector('.watch-next').textContent.includes('ひと区切り'), '最後の先に架空の問いはない');
   check(!get('[data-rr]') && !get('[data-act=twMore]'), '読了率・使い切った問いの再表示');
-  last.scrollIntoView();
-  await pause(250);
-  last.querySelector('.watch-next').click();
-  await pause(250);
-  check(Math.abs(get('#watch').scrollTop - cards.length * get('#watch').clientHeight) < 3, '区切りまで移動 '+[get('#watch').scrollTop,cards.length,get('#watch').clientHeight,frame.contentWindow.matchMedia('(prefers-reduced-motion:reduce)').matches]);
+  // 「次の問い ↓」を押して、1枚ずつ区切りの1枚まで進む
+  const atEnd = () => Math.abs(get('#watch').scrollTop - cards().length * get('#watch').clientHeight) < 3;
+  for (let i = 0; i < 40 && !atEnd(); i++) {
+    const w = get('#watch'), at = Math.round(w.scrollTop / w.clientHeight);
+    cards()[Math.min(at, cards().length - 1)].querySelector('.watch-next').click();
+    await pause(100);
+  }
+  check(atEnd(), '区切りまで移動 '+[get('#watch').scrollTop,cards().length,get('#watch').clientHeight,frame.contentWindow.matchMedia('(prefers-reduced-motion:reduce)').matches]);
   click('[data-wend]');
   check(get('#noteSec'), 'ここまでで終わる');
 }
