@@ -262,6 +262,7 @@ footer{display:flex;flex-direction:column;gap:8px;font-size:var(--fs-13);color:v
 .anim .door .dp-f{animation-delay:.16s}
 .anim .door .dp-f .hk{animation:k-slam .42s cubic-bezier(.2,1.2,.3,1) .62s backwards}
 .anim .sheet{animation:k-up .22s ease-out both;transition:height .24s ease-out}
+.anim .ps{transition:border-radius .2s ease-out}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media (max-height:600px){.ps{grid-template-rows:52px minmax(0,1fr) auto auto}.ps-meta{margin:6px 0 8px}.ab{min-height:46px}}
 </style>
@@ -573,10 +574,14 @@ function renderDoor(){ door.querySelectorAll(".dp,.wait").forEach(x=>x.remove())
   const go=door.querySelector(".go"), louds=cur.filter(it=>it.q.v==="loud"), front=louds[0]||null;
   // 奥の2枚は、縦に置いて読める語（かな・漢字で5字まで）を先に
   // 色は、手前の1枚・もう1枚と違うものを先に（束が1つのかたまりに見えないように）
-  const rest=louds.slice(1), used=[front?front.pal.bg:""], backs=[];
+  const rest=louds.slice(1), used=[front?front.pal.bg:""], picked=[], backs=[];
   const bare=q=>q.hook.replace(/^[「『“（(]+|[」』”）)]+$/g,""), caps=s=>/^[A-Z0-9]{1,4}$/.test(s); // 奥の1枚では、かっこを外した語だけを見せる
-  const sc=it=>{ const s=bare(it.q); return ((Array.from(s).length<=5&&!/[A-Za-z0-9]/.test(s))?0:caps(s)?2:4)+(used.indexOf(it.pal.bg)>=0?1:0); };
-  for(let k=0;k<2;k++){ const c=rest.filter(it=>backs.indexOf(it)<0).sort((a,b)=>sc(a)-sc(b))[0]; if(c){ backs.push(c); used.push(c.pal.bg); } }
+  const quietWords=new Set(order.filter(q=>q.v!=="loud"&&q.hook).map(bare)); // 悩み・重い問いの色の語と同じ語は、大きい1語の問いの語でも後回しにする
+  const sc=it=>{ const s=bare(it.q); return ((Array.from(s).length<=5&&!/[A-Za-z0-9]/.test(s))?0:caps(s)?2:4)+(used.indexOf(it.pal.bg)>=0?1:0)+(quietWords.has(s)?8:0); };
+  // それでも色が重なるときは、入口の奥の1枚でだけ、同じ線の別の色にする（見る画面の1枚の色は変えない）
+  for(let k=0;k<2;k++){ const c=rest.filter(it=>picked.indexOf(it)<0).sort((a,b)=>sc(a)-sc(b))[0]; if(!c) continue; let pal=c.pal;
+    if(used.indexOf(pal.bg)>=0){ const alt=(PAL[c.q.theme]||[]).filter(p=>used.indexOf(p.bg)<0); if(alt.length) pal=alt[0]; }
+    picked.push(c); backs.push({q:c.q,pal}); used.push(pal.bg); }
   [[backs[1],"dp-l"],[backs[0],"dp-r"],[front,"dp-f"]].forEach(pair=>{ const it=pair[0], cls=pair[1]; if(!it&&cls!=="dp-f") return; const p=el("span","dp "+cls); p.setAttribute("aria-hidden","true");
     if(!it){ setPal(p,CALM); const im=el("img"); im.src=MARK; im.alt=""; p.appendChild(im); }
     else { setPal(p,it.pal); const q=it.q;
@@ -589,7 +594,7 @@ function renderDoor(){ door.querySelectorAll(".dp,.wait").forEach(x=>x.remove())
   door.setAttribute("aria-label","みんなの「なんで？」をただ見る。はじめの問い: "+cur[0].q.body); }
 
 // ── 返事のシート／ここから書く ──
-const shade=$("#shade"), sheet=$("#sheet"), shT=$("#shT"), shBody=$("#shBody"), shTop=$("#shTop"), shGrab=$("#shGrab"); let lastFocus=null, canFull=false;
+const shade=$("#shade"), sheet=$("#sheet"), shT=$("#shT"), shBody=$("#shBody"), shGrab=$("#shGrab"); let lastFocus=null, canFull=false;
 // 半分 ⇔ 全画面。広げられるのは、半分の高さに中身が収まらないときだけ
 function setFull(on){ sheet.classList.toggle("full",on); shGrab.setAttribute("aria-expanded",on?"true":"false"); shGrab.setAttribute("aria-label",on?"半分の高さにもどす":"全画面にひろげる"); shGrab.querySelector(".gl").textContent=on?"もどす":"ひろげる"; }
 function openSheet(it,kind,from){ const q=it.q; lastFocus=from||null;
@@ -608,18 +613,19 @@ function openSheet(it,kind,from){ const q=it.q; lastFocus=from||null;
   canFull=shBody.scrollHeight>shBody.clientHeight+1; sheet.classList.toggle("can",canFull); shGrab.disabled=!canFull;
   sheet.focus({preventScroll:true}); }
 function closeSheet(){ if(shade.hidden) return; shade.hidden=true; look.inert=false; setFull(false); if(lastFocus&&lastFocus.focus) lastFocus.focus({preventScroll:true}); }
-shade.addEventListener("click",e=>{ if(e.target===shade) closeSheet(); });
 $("#shClose").addEventListener("click",closeSheet);
 // 上に引くと広がる: 返事の並びを上へ送ったとき／シートの頭を上へ引いたとき。頭を下へ引くと、もどる（半分のときは、とじる）
 shBody.addEventListener("scroll",()=>{ if(canFull&&!sheet.classList.contains("full")&&shBody.scrollTop>6) setFull(true); },{passive:true});
+// 引き始めはシートの頭。指（マウス）が頭の外へ出ても追えるように、動きは document で受ける。引いた直後の click は数えない
 let dragY=null, dragged=false;
-shTop.addEventListener("pointerdown",e=>{ if(e.target.closest(".sh-x")) return; dragY=e.clientY; dragged=false; });
-shTop.addEventListener("pointermove",e=>{ if(dragY===null||dragged) return; if(e.pointerType==="mouse"&&e.buttons===0){ dragY=null; return; }
+document.addEventListener("pointerdown",e=>{ dragged=false; const t=e.target; dragY=(!shade.hidden&&t&&t.closest&&t.closest("#shTop")&&!t.closest(".sh-x"))?e.clientY:null; },true);
+document.addEventListener("pointermove",e=>{ if(dragY===null||dragged) return; if(e.pointerType==="mouse"&&e.buttons===0){ dragY=null; return; }
   const dy=e.clientY-dragY;
   if(dy<-24){ if(canFull&&!sheet.classList.contains("full")){ dragged=true; setFull(true); } }
   else if(dy>24){ dragged=true; if(sheet.classList.contains("full")) setFull(false); else closeSheet(); } });
-["pointerup","pointercancel"].forEach(t=>shTop.addEventListener(t,()=>{ dragY=null; }));
-shGrab.addEventListener("click",()=>{ if(dragged){ dragged=false; return; } if(canFull) setFull(!sheet.classList.contains("full")); });
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{ dragY=null; if(dragged) setTimeout(()=>{ dragged=false; },80); }));
+shGrab.addEventListener("click",()=>{ if(dragged) return; if(canFull) setFull(!sheet.classList.contains("full")); });
+shade.addEventListener("click",e=>{ if(dragged) return; if(e.target===shade) closeSheet(); });
 
 // ── 開く・とじる・送る ──
 let ready=false, viaDoor=false;
