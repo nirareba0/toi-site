@@ -165,6 +165,21 @@ async function walk(question, reply) {
   await reopen(state => { state.rdN = { q: 1 }; });
   check(get('.teen-opening strong').textContent !== question, '2回目の先頭は、まだ読んでいない問い');
   layout();
+  // 下のナビ「みんなの問い」から入っても、ノートの先頭の札と同じ問いから始まる（読んだ問いを先頭に出さない）。
+  // 返事も古典の言葉も無い、まだ読んでいない問い n を足して確かめる（見る欄の並べ方だけなら、返事のある読んだ問い q が先頭に来る場面）
+  await fetch('/__extra?on=1');
+  win.localStorage.setItem('toi.read', JSON.stringify(['q', 's']));
+  await reopen(state => { state.rdN = { q: 1 }; });
+  check(get('.teen-opening').dataset.wfirst === 'n', '読んでいない問いを先頭に ' + get('.teen-opening').dataset.wfirst);
+  click('#bnav [data-act=twatch]');
+  const order = () => [...doc.querySelectorAll('.wcard[data-wid]')].map(el => el.dataset.wid).join();
+  check(order().startsWith('n'), '下のナビから入った見る欄も、同じ問いから ' + order());
+  const before = order();
+  click('#bnav [data-act=twatch]');
+  check(get('#watch') && order() === before, 'もう見る欄にいるときは、並べ直さない');
+  click('#bnav [data-tab=home]');
+  await fetch('/__extra?on=0');
+  win.localStorage.setItem('toi.read', JSON.stringify(['q']));
   // 読み切ったあとに返事がふえた問いは、また先に（読み切ったときの返事の数は、端末の中だけ）
   await reopen(state => { state.rdN = { q: 0 }; });
   check(get('.teen-opening strong').textContent === question && get('.teen-opening .go').textContent.includes('新しい返事'), '返事がふえた問いを、また先に');
@@ -196,6 +211,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
   const web = new URL('../', import.meta.url);
   const calls = [];
   let mineState = '';   // この端末で届けた問いのようす（'' ＝届けていない／pending／live／held）。歩く側が /__mine で切り替える
+  let extra = false;    // 返事も古典の言葉も無い問い n を足すか。歩く側が /__extra で切り替える
   const files = new Map([
     ['/', ['index.html', 'text/html']], ['/assets/mark-kamo.png', ['assets/mark-kamo.png', 'image/png']],
     ...['counts', 'reads', 'experiments', 'watch'].map(name => [`/js/${name}.mjs`, [`js/${name}.mjs`, 'text/javascript']]),
@@ -214,6 +230,7 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
     // 返事の無い問い s には、古典の言葉を1つ（見る欄の「読む」が残る札を作るため）
     if (url.pathname === '/data/perspectives.json') return send('application/json', JSON.stringify({ v: 2, items: { s: { voices: [{ key: 'kenko', name: '兼好', text: 'つれづれなるままに', ref: '徒然草 序段' }] } } }));
     if (url.pathname === '/__mine') { mineState = url.searchParams.get('state') || ''; return send('text/plain', 'ok'); }
+    if (url.pathname === '/__extra') { extra = url.searchParams.get('on') === '1'; return send('text/plain', 'ok'); }
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const name = url.pathname.split('/').at(-1);
       let data = '';
@@ -222,7 +239,8 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
       const answers = [{ id:'r', role:'地域の大人', body:reply }];
       const sent = mineState ? [{ id:'m1', body:'なんで自分の問いは、すぐ載らないんだろう', feel:'moyamoya', status:mineState, reason:mineState === 'held' ? 'support' : null, answers:[] }] : [];
       const values = {
-        next_questions: [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]}],
+        next_questions: [{id:'q',body:question,answers}, {id:'s',feel:'fuan',body:'なんで夜になると考えごとが増える？',answers:[]},
+          ...(extra ? [{id:'n',feel:'tsukare',body:'なんで休みの日も、つかれてるんだろう',answers:[]}] : [])],
         next_mine: { questions:sent, replies:[{id:'held', question_id:'q', status:'held', body:'確認中の返事'}], thanks:[] }, next_experiments_on:[],
       };
       return send('application/json', JSON.stringify(values[name] ?? null));

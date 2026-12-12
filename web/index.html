@@ -805,7 +805,7 @@ function renderNav(){
   if(S.entry==="adult") items=[["today","今日の問い","mail",false],["note","ノート","note",S.newThanks||myReplies().some(({r})=>r.status==="held")]];
   if(!items.length){ nav.hidden=true; return; }
   nav.hidden=false; const cur=S.entry==="teen"?(reading?"read":S.teenTab):S.adultTab;
-  nav.innerHTML='<div class="bnav-in">'+items.map(([k,l,ic,dot])=>'<button type="button" '+(k==="read"?'data-act="twatch"':'data-tab="'+k+'"')+(cur===k?' aria-current="page"':'')+'>'+NAV_ICON[ic]+(dot?'<span class="dot" aria-label="新しいお知らせ"></span>':'')+l+'</button>').join("")+'</div>';
+  nav.innerHTML='<div class="bnav-in">'+items.map(([k,l,ic,dot])=>'<button type="button" '+(k==="read"?'data-act="twatch" data-wnav="1"':'data-tab="'+k+'"')+(cur===k?' aria-current="page"':'')+'>'+NAV_ICON[ic]+(dot?'<span class="dot" aria-label="新しいお知らせ"></span>':'')+l+'</button>').join("")+'</div>';
 }
 
 // ---- 中高生: ノート ----
@@ -840,9 +840,10 @@ function againSheet(id){ const n=S.teenNotes.find(x=>x.id===id); if(!n) return;
   ta.oninput=chk; document.querySelectorAll("[data-agstart]").forEach(x=>x.onclick=()=>{ const s=x.dataset.agstart; ta.value=s==="まだわからない"?s:(s+ta.value.replace(/^(たぶん、|わかんないけど、)/,"")); chk(); ta.focus(); });
   b.onclick=()=>{ n.again={ans:ta.value.trim(),ts:Date.now()}; if(shows(n.again.ans)) n.flag=true; save(); closeSheet(); render(); toast("ノートに残した"); };
 }
+// 最初に見せる、みんなの問い（まだ読んでいない問いを先に）。ノートの先頭の札と、下のナビ「みんなの問い」が同じ問いから始まる
+function openingQ(){ const pick=nextPick(null,tbCards(),{rich:teenRich,rot:Math.floor(dayStart(Date.now())/864e5)}); return pick?.q||tbCards()[0]||null; }
 function teenOpening(watch=false){
-  const pick=nextPick(null,tbCards(),{rich:teenRich,rot:Math.floor(dayStart(Date.now())/864e5)});
-  const q=pick?.q||tbCards()[0];
+  const q=openingQ();
   if(!q) return "";
   const action=watch?'data-act="twatch" data-wfirst="'+q.id+'"':'data-next="'+q.id+'" data-nkind="teen" data-nfrom="home"';
   return '<button type="button" class="paper teen-opening" '+action+'><span class="eyebrow">みんなの「なんで？」</span><strong>'+esc(q.text)+'</strong><span class="go">'+(grew(q)?'新しい返事を読む':watch?'ただ見る':q.replies.some(r=>r.status==="live")?'返事を読む':'この問いを読む')+' →</span></button>';
@@ -1717,7 +1718,9 @@ document.addEventListener("click",e=>{
   if(act==="tbClose"){ if(tWatch||!tBrowse.open.length) tBrowse=null; else tBrowse.open=[]; render(); window.scrollTo(0,0); }
   // 入り直したとき、この訪問で全部見ていたら、見た問いも並べる（自分で入り直したので。読んでいない問いが先）
   if(act==="readDone"){ count("stop"); tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
-  if(act==="twatch"){ teenEnd=null; tBrowse=null; const wf=t.dataset.wfirst||""; let ids=watchPick(wf,seenNow()); if(!ids.filter(id=>id!==wf).length) ids=watchPick(wf,[]); tWatch={ids,i:0,seen:[],tr:[],fresh:true}; render(); }
+  // 下のナビ「みんなの問い」から: もう見る欄にいるなら並べ直さない（開いて読んでいたら、見ていた札へもどる）。入るときは、ノートの先頭の札と同じ問いから（読んだ問いを先頭に出さない）
+  if(act==="twatch"&&t.dataset.wnav&&tWatch&&!teenEnd){ if(tBrowse){ tBrowse=null; render(); window.scrollTo(0,0); } return; }
+  if(act==="twatch"){ teenEnd=null; tBrowse=null; const wf=t.dataset.wfirst||(t.dataset.wnav?(openingQ()||{}).id||"":""); let ids=watchPick(wf,seenNow()); if(!ids.filter(id=>id!==wf).length) ids=watchPick(wf,[]); tWatch={ids,i:0,seen:[],tr:[],fresh:true}; render(); }
   // 「きょうはここまで」で自分から終えたときだけ stop。
   if(act==="twClose"){ if(t.dataset.wend) count("stop"); tWatch=null; render(); window.scrollTo(0,0); }
   if(act==="twPrev"||act==="twNext"){
