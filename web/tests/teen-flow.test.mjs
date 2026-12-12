@@ -137,14 +137,21 @@ async function walk(question, reply) {
   check(cards().length > 0 && cards().length <= 7, '見る欄の区切り');
   check(cards().at(-1).querySelector('.watch-next').textContent.includes('ひと区切り'), '最後の先に架空の問いはない');
   check(!get('[data-rr]') && !get('[data-act=twMore]'), '読了率・使い切った問いの再表示');
-  // 見る欄の1枚: 次の一歩は2つまで。読むものがぜんぶ出ている札は「ここから書く」、まだ読むもの（古典の言葉）がある札は「読む」を残す
-  const acts = id => shown(doc.querySelectorAll('.wcard[data-wid="' + id + '"] .wact > button')).map(el => el.className.match(/w-read|w-write|watch-next/)[0]).join(' ');
-  for (let i = 0; i < 80 && acts('s') !== 'w-read watch-next'; i++) await pause(25);   // 古典の言葉の読みこみを待つ
-  check(acts('q') === 'w-write watch-next', '読み切れる札には、書く口 ' + acts('q'));
-  check(acts('s') === 'w-read watch-next', '読むものが残る札には、読む口 ' + acts('s'));
-  doc.querySelector('.wcard[data-wid="q"] .w-write').click();
-  check(get('#layer .quote').textContent.includes(question), '見る欄からも、問いの1文つきで書く欄');
-  click('[data-act=sheetClose]');
+  for (const card of cards()) {
+    const forward = shown(card.querySelectorAll('button:not(.wprev):not([data-wend])'));
+    check(forward.length === 2 && forward[0].textContent.includes('この問いを開く') && forward[0].textContent.includes('ここから書く'), '札の行き先は、この問いと次の札');
+    const next = card.nextElementSibling;
+    if (next.dataset.wid) check(forward[1].textContent.includes(next.querySelector('.wq').textContent), '次の問いの全文を先に');
+  }
+  click('.wcard[data-wid="q"] .w-read');
+  check(get('.tbq .others').textContent.includes(reply) && get('#ownText') && get('.tbq .t').textContent === question, '1押しで返事と、この問いから書ける欄');
+  check(!get('.own-actions').getBoundingClientRect().height, '読むだけなら、書いたあとの選択は出さない');
+  fill('#ownText', '自分なら途中で考えが変わるかも');
+  check(!get('.tbq .nextq')?.getBoundingClientRect().height && get('.own-actions').getBoundingClientRect().height, '書き出したら、ノートか自分の問いの2つ');
+  click('#saveOwn');
+  check(!get('#ownText').value && !get('.own-actions').getBoundingClientRect().height, '残したら同じ問いを読める');
+  click('[data-act=tbClose]');
+  check(get('#watch'), '読んだ札にもどる');
   // 「次の問い ↓」を押して、1枚ずつ区切りの1枚まで進む
   const atEnd = () => Math.abs(get('#watch').scrollTop - cards().length * get('#watch').clientHeight) < 3;
   for (let i = 0; i < 40 && !atEnd(); i++) {
