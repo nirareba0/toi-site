@@ -108,7 +108,8 @@ async function walk(question, reply) {
   check(get('#sendQ').value === '消えたい' && cards1() === 1, '言葉を直す所にも相談先（1枚だけ） ' + cards1());
   // 連絡先に見えるもの・短すぎるものは、送らずに、直す欄の下に理由を出す。直しはじめたら理由は下がる
   fill('#sendQ', 'なんで 090-1234-5678 にかけても出ないんだろう');
-  check(!get('#crisisSlot .crisis'), '言葉を直したら相談先のカードは下がる');
+  const soft = () => shown(doc.querySelectorAll('#app details')).some(el => el.textContent.includes('話せるところ'));
+  check(!get('#crisisSlot .crisis') && soft(), '言葉を直したら相談先のカードは下がり、話せるところへの1行が出る（相談先への道が消えない）');
   click('#doSend');
   check(!get('#sendWarn').hidden && get('#sendWarn').textContent.includes('連絡先') && get('#doSend'), '連絡先は、送る前に止まる');
   fill('#sendQ', 'なん');

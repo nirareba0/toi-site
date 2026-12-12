@@ -985,8 +985,8 @@ function teenFlow(){
       '<p class="help">ノートは自分だけ。投稿すると、決まりと AI が確かめてから、なんでポストに載る（気になるものは運営が読む）。返事は、すぐには来ない。</p>'+
       (t.feel==="nande"?'':'<button type="button" class="btn-link" data-act="reafter">気持ちを選び直す</button>');
   }
-  // 流れのどの段でも、相談先への道を1つ残す（大きいカードが出ているときは足さない）
-  if(h.indexOf('class="crisis"')<0) h+=softLine().replace('<details','<details id="flowSoft"');
+  // 流れのどの段でも、相談先への道を1つ残す。大きいカードが出ている間は隠しておき、言葉を直してカードが下がったら出す（updateCrisisSlot が切り替える）
+  if(h.indexOf('id="flowSoft"')<0) h+=softLine().replace('<details','<details id="flowSoft"'+(h.indexOf('class="crisis"')<0?'':' hidden'));
   return h;
 }
 // 直さないと出せないもの（短い・連絡先）は、問いができた1枚の直せる欄の下に理由を出す。つながらない・数の上限も同じ所に出す
