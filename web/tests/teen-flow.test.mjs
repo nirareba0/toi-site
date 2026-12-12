@@ -36,6 +36,7 @@ async function walk(question, reply) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const shown = list => [...list].filter(el => el.getBoundingClientRect().height);
   for (let i = 0; i < 100 && !get('.teen-opening'); i++) await pause(25);
   const layout = () => {
     check(doc.documentElement.scrollWidth <= frame.clientWidth, '横にはみ出した');
@@ -58,6 +59,13 @@ async function walk(question, reply) {
   fill('#tAns', '');
   click('[data-start]');
   click('[data-after="3"]');
+  // 問いができた1枚: 間の1枚なしで、そのまま投稿できる。問いの文はここで直せて、名前・学校を消す確かめがすぐ下。次の一歩は「投稿する・ノートにしまう」の2つ（同じ大きさ）
+  check(get('#sendQ').value.includes('みんなと同じに') && get('#sendNote').textContent.includes('名前・学校'), 'できた問いを、その場で直せる');
+  const result = shown(doc.querySelectorAll('.post2 > button'));
+  check(result.map(el => el.id || el.dataset.fin).join() === 'doSend,keep' && !get('[data-act=fixq]'), '問いができた1枚の次の一歩は2つ');
+  check(Math.abs(result[0].getBoundingClientRect().width - result[1].getBoundingClientRect().width) < 2, '投稿しない道も同じ大きさ');
+  check(result[1].getBoundingClientRect().bottom <= frame.clientHeight, '2つとも最初の1画面に入る');
+  layout();
   click('[data-fin=keep]');
   check(get('.end-reading .other').textContent.includes(reply), '書いたその場で人の返事');
   check(!get('#app').innerText.includes('確認中の返事'), '未承認の返事を出さない');
@@ -71,7 +79,6 @@ async function walk(question, reply) {
   check(get('footer').textContent.includes('つらいとき') && get('footer').textContent.includes('0120-0-78310') && get('footer a[href="#staff"]') && !get('footer [data-role]'), '下の欄');
   check(get('footer details').textContent.includes('AI が確かめてから載ります'), '載るまでの決まりは、たたんで残す');
   // 読んだその場に、たたまれていない書く口が1つ（問いの名前つき）。次の一歩は「書く・次の問い」の2つまでで、同じ並びに「きょうはここまで」
-  const shown = list => [...list].filter(el => el.getBoundingClientRect().height);
   const steps = shown(doc.querySelectorAll('.tbq > button'));
   check(steps.length === 3 && steps[0].matches('[data-tbown]') && steps[1].matches('[data-next]') && steps[2].matches('[data-act=readDone]'), '読んだ所の次の一歩は2つまで');
   check(!get('.tbq details') && steps[0].textContent.includes(question.slice(0, 6)), '書く口はたたまず、問いの名前つき');
@@ -90,14 +97,27 @@ async function walk(question, reply) {
   click('[data-act=tnext]');
   fill('#tAns', '静かだからかな');
   click('#ansNext');
-  click('[data-act=fixq]');
+  // 自分の「なんで？」から来ても、同じ1枚（直せる欄・投稿する・ノートにしまう）
+  const cards1 = () => shown(doc.querySelectorAll('#app .crisis')).length;
+  check(get('#sendQ').value === 'なんで夜は長く感じるんだろう' && get('#doSend') && !get('[data-act=fixq]'), '問いができた1枚から、そのまま投稿できる');
   fill('#sendQ', '消えたい');
-  check(get('#crisisSlot .crisis'), '投稿文に相談先');
+  check(get('#crisisSlot .crisis') && cards1() === 1, '投稿文に相談先（1枚だけ） ' + cards1());
   click('#doSend');
   check(get('.crisis') && !get('#doSend'), '送る前に相談先で止まる');
   click('[data-act=unstop]');
+  check(get('#sendQ').value === '消えたい' && cards1() === 1, '言葉を直す所にも相談先（1枚だけ） ' + cards1());
+  // 連絡先に見えるもの・短すぎるものは、送らずに、直す欄の下に理由を出す。直しはじめたら理由は下がる
+  fill('#sendQ', 'なんで 090-1234-5678 にかけても出ないんだろう');
+  check(!get('#crisisSlot .crisis'), '言葉を直したら相談先のカードは下がる');
+  click('#doSend');
+  check(!get('#sendWarn').hidden && get('#sendWarn').textContent.includes('連絡先') && get('#doSend'), '連絡先は、送る前に止まる');
+  fill('#sendQ', 'なん');
+  check(get('#sendWarn').hidden, '直しはじめたら理由を下げる');
+  click('#doSend');
+  check(!get('#sendWarn').hidden && get('#sendWarn').textContent.includes('4字'), '短すぎる文も、送る前に止まる');
   fill('#sendQ', 'なんで夜は長く感じるんだろう');
-  click('[data-fin2=keep]');
+  layout();
+  click('[data-fin=keep]');
   click('[data-act=endHome]');
   check(get('#noteSec').textContent.includes('静かだからかな'), '自分の答えをノートに残した');
   check(lit() === 'ノート' && doc.querySelectorAll('#bnav button').length === 3, 'ノートにいる間の下のナビ ' + lit());
@@ -133,12 +153,12 @@ async function walk(question, reply) {
 
   // ---- 2回目に開く（同じ端末・新しいタブ。その訪問の覚え sessionStorage は空）----
   const win = frame.contentWindow, KEY = 'nandepost-next-v1';
-  const reopen = async change => {
+  const reopen = async (change, ready = '.teen-opening') => {
     const ls = win.localStorage, state = JSON.parse(ls.getItem(KEY)); change(state); ls.setItem(KEY, JSON.stringify(state));
     win.sessionStorage.clear();
     await new Promise(resolve => { frame.addEventListener('load', resolve, { once: true }); win.location.reload(); });
     doc = frame.contentDocument;
-    for (let i = 0; i < 100 && !get('.teen-opening'); i++) await pause(25);
+    for (let i = 0; i < 100 && !get(ready); i++) await pause(25);
   };
   // 読み切った問い（端末の中の印）は、先頭に出さない
   win.localStorage.setItem('toi.read', JSON.stringify(['q']));
@@ -161,6 +181,12 @@ async function walk(question, reply) {
   check(strip.textContent.includes('載った！'), '載った');
   strip = await mine('held');
   check(strip.textContent.includes('今は載せません') && strip.querySelector('.crisis'), '載せないときは、理由と相談先をそのまま');
+  layout();
+
+  // 前の版にあった「手直しの1枚」の途中（sending）で閉じた端末が開いても、問いができた1枚に出る（止まらない・勝手に送らない）
+  const old = 'なんで前の版の途中でも開けるんだろう';
+  await reopen(state => { state.teenTab = 'feel'; state.tf = { step:6, feel:'nande', direct:true, before:0, tpl:0, parts:[], free:true, q:old, ans:'', after:0, sending:true, stop:false, counted:false }; }, '#sendQ');
+  check(get('#sendQ') && get('#sendQ').value === old && get('#doSend') && get('[data-fin=keep]'), '前の版の途中の端末でも、問いができた1枚');
   layout();
 }
 
