@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
 <style>
-/* 画面の考え方: いまのなんでポスト（toi-site）と同じ部品。入口は中高生と大人の2つ。中高生は「気持ち→問い→自分で答える→もう一度気持ち」、大人は「問いを読む→自分のメモ→届ける言葉を選ぶ」。明るい表示だけで作る */
+/* 画面の考え方: いまのなんでポスト（toi-site）と同じ部品。入口は中高生と大人の2つ。中高生は「気持ち→問い→自分で答える」、大人は「問いを読む→自分のメモ→届ける言葉を選ぶ」。明るい表示だけで作る */
 :root{
   color-scheme:light;
   --white:#ffffff;--pale:#edf5ff;--ground:#f5f9ff;--blue:#244fc7;--blue-hover:#1b3da3;
@@ -76,6 +76,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 /* 問いを出す側／答える側の行き来（2026-11-30 本人「回答者、問い出す側みたいなに行き来できるように」）。
    上に「問いを出す｜答える」の切り替え（3つの形から本人が a を選んだ・同日） */
 #roleSlot{display:contents}
+.head .other-side{margin-left:auto;font-size:var(--fs-13);min-height:44px}
 .role-seg{margin-left:auto;display:flex;background:#eef2f8;border-radius:var(--r-pill);padding:3px;gap:2px}
 .role-seg button{border:0;background:none;border-radius:var(--r-pill);font-family:var(--heading);font-weight:700;font-size:var(--fs-13);padding:0 12px;min-height:44px;color:var(--muted);white-space:nowrap}
 .role-seg button[aria-pressed="true"]{background:var(--white);color:var(--blue);box-shadow:0 1px 3px rgba(32,48,71,.15)}
@@ -159,12 +160,6 @@ details.why[open]>summary::before{transform:rotate(90deg)}
 .feel img{width:70px;height:56px}
 @media (prefers-reduced-motion: reduce){.feel{transition:none}.feel:hover{transform:none}}
 .feel small{font-family:var(--text);font-weight:400;font-size:var(--fs-12);color:var(--muted);text-align:center;line-height:1.3;white-space:normal;word-break:keep-all;min-height:2.6em}
-.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.scale button{background:var(--white);border:1px solid var(--border);border-radius:var(--r-ctl);padding:10px 0 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:var(--fs-12);color:var(--muted);min-height:64px;justify-content:flex-end}
-.scale .dot{display:block;border-radius:50%;background:var(--fc,var(--apricot));border:1.6px solid #203047}
-.feel-hero{display:flex;justify-content:center;margin:4px 0 2px}
-.feel-hero img{width:112px;height:90px}
-.scale button[aria-pressed="true"]{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset;color:var(--blue);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip-btn{background:var(--white);border:1px solid var(--border);border-radius:var(--r-pill);padding:6px 14px;font-size:var(--fs-14);font-weight:600;min-height:44px;text-align:left}
 .chip-btn[aria-pressed="true"]{background:var(--white);border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset;color:var(--blue)}
@@ -199,25 +194,76 @@ textarea.box:focus-visible,input.field:focus-visible,select:focus-visible{outlin
 /* 見出しと問いの1文を同じ字にしない: 見出しは小さい青い札の字（「次に読むなら」と同じ）、問いの1文を主役に（12-04 本人） */
 .choice.teaser b{font-family:inherit;font-size:var(--fs-12);font-weight:700;letter-spacing:.08em;color:var(--blue)}
 /* ただ見る欄（12-04・AIOS specs/watch-feed-metrics-20261204.md）: 1画面に1問・縦に送る・7枚で区切る。自動で進めない */
+body.teen{margin:0}
 body.watching{padding-bottom:0}
-.watch{overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;height:calc(100dvh - 82px - var(--nav-h) - env(safe-area-inset-bottom,0px))}
+.watching .head{display:none}
+.watching #app{padding-top:env(safe-area-inset-top,0px)!important;padding-inline:0}
+.watch{overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;height:calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom,0px))}
 .watch::-webkit-scrollbar{display:none}
-.wcard{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:8px;padding-bottom:14px;overflow:hidden}
-.wbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden;background:var(--white);border:1px solid var(--border);border-radius:var(--r-sheet);padding:20px;box-shadow:var(--shadow-sm)}
-.whead{display:flex;flex-direction:row;gap:10px;align-items:center}.wfeel{width:64px;height:auto}.watch:focus-visible{outline-offset:3px;border-radius:var(--r-card)}
-/* 問いを真ん中より上（上1：下2）に置く。下が空くより、目に先に入る位置へ（Codex 12-05 top2） */
-.wcard:not(.wend) .wbody{justify-content:flex-start}.wcard:not(.wend) .wbody::before{content:"";flex:1 1 0;margin-top:-12px}.wcard:not(.wend) .wbody::after{content:"";flex:2 1 0;margin-bottom:-12px}.wcard.tight .wbody::before,.wcard.tight .wbody::after{display:none}
-.wq{font-size:var(--fs-24);line-height:1.45;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:wrap}
-.wq.long{font-size:var(--fs-20)}.wcard.tight .wbody{justify-content:flex-start}.wcard.tight .wpeek{display:none}.wq.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;flex:none}
+.watch:focus-visible{outline-offset:-3px}
+.wcard{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:10px;padding:0 16px 12px;overflow:hidden}
+.wcard .flowtop{min-height:44px}
+.whint{display:flex;align-items:center;gap:6px;font-size:var(--fs-14);font-weight:700}
+.whint img{width:32px}
+.wprev{border:0;background:none;color:var(--blue);font-size:var(--fs-14);font-weight:700;min-height:44px;padding:0 6px}
+.wbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;justify-content:center}
+.poster{position:relative;isolation:isolate;overflow:hidden;flex:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px;padding:22px 22px 0;border-radius:22px;background:#ffebad}
+.sky-1{background:#dedafd}
+.sky-2{background:#bdece6}
+.poster .sky{margin:auto -22px 0;width:calc(100% + 44px);flex:none}
+.post-label{font:700 var(--fs-13)/1.6 var(--heading);padding:3px 12px;background:#ffffffb8;border-radius:18px}
+.wq{font-size:clamp(22px,6.6vw,28px);line-height:1.55;overflow-wrap:anywhere;word-break:auto-phrase;text-align:left;flex:none;margin-block:auto 0}
+.wq.long{font-size:var(--fs-20)}
+.poster.calm{background:var(--pale)}
+.calm .sky{opacity:.65}
+.calm .wq{font-size:var(--fs-20);line-height:1.7}
+.poster.loud{align-items:center;background:var(--blue);padding-bottom:22px;color:white}
+.loud.sky-1{background:var(--body)}
+.loud.sky-2{background:#17337f}
+.loud::before{content:"";position:absolute;inset:0;background:radial-gradient(#ffffff24 2px,transparent 2px) 0 0/15px 15px;mask-image:linear-gradient(135deg,#000,transparent 65%);z-index:-1}
+.loud .post-label{color:white;align-self:flex-start;background:none;padding:0}
+.hook{font:900 min(6.8rem,calc(73vw / var(--len)),calc(425px / var(--len)))/1.15 var(--heading);color:var(--yellow);text-shadow:0 5px #102552;margin:auto;letter-spacing:-.045em}
+.loud .wq{background:white;color:var(--body);font-size:var(--fs-20);padding:10px 14px;border-radius:12px;width:100%;margin:0}
+@media(prefers-reduced-motion:no-preference){
+  .arrived .hook{animation:ink-in .5s ease-out}
+  .arrived .plane{animation:air-in .8s ease-out}
+}
+@keyframes ink-in{from{transform:scale(.88) rotate(-4deg)}}
+@keyframes air-in{from{transform:translate(-36px,12px)}}
+.wcard.compact .sky,.compact .hook,.compact .post-label,.wcard.tight .wpeek{display:none}
+.compact .poster{padding-block:14px;gap:8px}
+.compact .wq{margin-block:auto}
+.wcard .full{display:none}
+.wcard:has(.clamp) .full{display:inline}
+.tight .poster{padding:12px 16px}
+.tight .wq{font-size:var(--fs-17);margin:0}
+.wq.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.wcard .wpeek{flex:none;margin:0;padding:0 6px 0 12px;border-left:3px solid var(--blue);border-radius:0;background:none}
 .wpeek .wtxt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.rd-end{display:block;height:1px}
+.wbody .w-read{flex:none;gap:10px;background:var(--body);color:white;min-height:50px;padding:10px 12px;font-size:var(--fs-16)}
+.w-read svg{width:21px;height:21px}
+.w-read small{font-size:var(--fs-13);font-weight:500;border-left:1px solid #bbc6d9;padding-left:10px}
+.watch .watch-next{flex:1;flex-direction:column;align-items:stretch;gap:3px;text-align:left;overflow-wrap:anywhere;padding:10px 16px;border-color:#91acec}
+.watch-next .t{font-size:var(--fs-16);font-weight:700;line-height:1.5}
+.watch-next small{font-size:var(--fs-13);color:var(--blue);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.watch-next .go{white-space:nowrap}
+.wcard [data-wend]{min-height:50px;border-color:#91acec;font-size:var(--fs-16)}
+.whelp{align-self:center;text-align:center;font-size:var(--fs-12);line-height:1.5;color:var(--muted)}
 .wact{display:flex;gap:10px;flex-wrap:wrap}
-.wact .btn{flex:1 1 140px}
 .wend .wfeel{width:72px}
-.wprev{border:0;background:none;color:var(--blue);font-size:var(--fs-14);font-weight:700;min-height:44px;padding:0 6px}.whint{font-size:var(--fs-12);color:var(--muted);white-space:nowrap}
-.wend h2{font-size:var(--fs-20)}.wend .wact{flex-direction:column}.wend .wact .btn{flex:none}.wcard .flowtop{min-height:44px}
-@media (max-width:350px){.wq{font-size:var(--fs-20)}}
-@media (max-height:640px){.wfeel{width:48px}.wend .wfeel{width:48px}.wpeek .wtxt{-webkit-line-clamp:2}.wcard{gap:6px;padding-bottom:10px}.wbody{gap:8px;padding:12px 14px}}
+.wend h2{font-size:var(--fs-20)}
+.wend .wact{flex-direction:column}
+.wend .wact .btn{min-height:50px}
+.wend .wbody{overflow:auto;justify-content:safe center;padding:16px 0}
+.wend .wbody>*{flex:none}
+@media(max-height:700px){
+  .watch-next .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .poster .sky{margin-top:auto}
+  .wcard{gap:6px;padding-bottom:6px}
+  .wbody{gap:8px}
+  .wpeek .wtxt{-webkit-line-clamp:2}
+}
+.rd-end{display:block;height:1px}
 .nextq{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:14px 16px;box-shadow:var(--shadow-sm);margin-top:10px}
 @media (hover:hover){.nextq:hover{border-color:var(--blue)}}
 .nextq .why{font-size:var(--fs-13);color:var(--muted)}
@@ -421,9 +467,27 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
 .note-item .btn-link{min-width:44px;margin-block:-4px -12px}
 .btn-link.inl{margin-block:-11px}
 footer{font-size:var(--fs-13);color:var(--muted);display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:14px}
-.teen-opening{display:grid;gap:12px;width:100%;padding:20px;text-align:left;color:var(--body);overflow-wrap:anywhere}
-.teen-opening strong{font:700 var(--fs-24)/1.45 var(--heading);text-wrap:pretty}
-.teen-opening .go{justify-self:end;font:700 var(--fs-14)/1.5 var(--heading);color:var(--blue)}
+.teen-opening{display:grid;position:relative;isolation:isolate;gap:12px;width:100%;padding:18px 20px 14px;text-align:left;color:var(--body);overflow-wrap:anywhere;background:#ffedb4;border:0;border-radius:20px;box-shadow:0 5px 0 #ffc09a,0 9px 0 #abc7fb;margin-bottom:9px}
+.teen-opening .sky{position:absolute;right:0;top:0;width:47%;pointer-events:none;z-index:-1}
+.teen-opening .sky path:not(.trail):not(.plane *){display:none}
+.teen-opening .sky circle{r:30px;cx:239px;cy:60px}
+.teen-opening .sky .plane{transform:translate(28px,14px)}
+.teen-opening .eyebrow{color:var(--body);letter-spacing:.05em}
+.teen-opening strong{font:700 var(--fs-24)/1.45 var(--heading);text-wrap:balance;word-break:auto-phrase;margin-top:8px}
+.teen-opening.calm{background:var(--pale);box-shadow:0 4px 0 var(--border)}
+.teen-opening.calm strong{font-size:var(--fs-20)}
+.open-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--body);font-size:var(--fs-12)}
+.teen-opening .link-why{font-size:var(--fs-14);margin:5px 0 -8px}
+.teen-opening .go{flex:none;font:700 var(--fs-14)/1.5 var(--heading);color:white;background:var(--body);border-radius:22px;padding:7px 14px}
+.teen .feels{gap:8px}
+.teen .feel{padding:10px 5px}
+.teen .feel img{height:50px}
+.teen .feel small{min-height:1.3em}
+.teen .bnav button[aria-current="page"]::before{content:"";position:absolute;top:0;width:54%;height:3px;border-radius:0 0 3px 3px;background:var(--blue)}
+.teen .tbq .t{overflow-wrap:anywhere}
+.teen .tbq>.t{font-size:var(--fs-20);line-height:1.5}
+.teen .tbq .others{gap:10px}
+.teen .tbq .other{padding:14px 16px}
 .help,.lead-in{overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
@@ -436,14 +500,6 @@ footer{font-size:var(--fs-13);color:var(--muted);display:flex;flex-direction:col
 .tbq>.btn{align-self:stretch}
 .write-here{flex-direction:column;align-items:flex-start;gap:2px;text-align:left;overflow-wrap:anywhere}
 .write-here small{font-size:var(--fs-12);font-weight:600;color:var(--muted)}
-.wbody .w-read{align-self:flex-start;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--blue)}
-.w-read small{color:var(--muted);font-size:var(--fs-12);font-weight:500}
-.watch-next .t{font-size:var(--fs-16);font-weight:700}
-.watch-next .go{margin-left:auto;white-space:nowrap;color:var(--blue)}
-.watch-next small{display:flex;justify-content:space-between;gap:8px;width:100%}
-@media(max-height:640px){
-  .watch-next .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-}
 .watch-editor{margin-top:6px}
 .watch-editor textarea{min-height:54px}
 .watch-editor [hidden],.tbq .nextq[hidden]{display:none}
@@ -456,8 +512,6 @@ textarea.qedit{font-family:var(--heading);font-weight:700;font-size:var(--fs-20)
 .mine-row .t{font-family:var(--heading);font-weight:700;font-size:var(--fs-15);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mine-top>.help{margin:0}
 .mine-top details.why{background:var(--white)}
-.wact .watch-next{flex-direction:column;gap:2px;text-align:left;overflow-wrap:anywhere}
-.watch-next small{font-size:var(--fs-12);color:var(--muted)}
 .end-reading h3{font-size:var(--fs-20);overflow-wrap:anywhere}
 </style>
 </head>
@@ -563,11 +617,10 @@ function seed(){
     metrics:{teenFirst:false,adultFirst:false,src:"",log:[]}
   };
 }
-function newTf(feel,direct){ return {step:feel==="nande"?4:1,feel:feel||null,direct:!!(direct&&feel==="nande"),before:0,tpl:0,parts:[],free:false,q:"",ans:"",after:0,sending:false,stop:false,counted:false}; }
+function newTf(feel,direct){ return {step:feel?4:1,feel:feel||null,direct:!!(direct&&feel==="nande"),before:0,tpl:0,parts:[],free:false,q:"",ans:"",after:0,sending:false,stop:false,counted:false}; }
 // 日付は数で持ち、見せるときに「きょう・3日前」にする
 function dayStart(t){ const d=new Date(t); d.setHours(0,0,0,0); return d.getTime(); }
 function ago(n){ if(!n.ts) return n.date||""; const d=Math.round((dayStart(Date.now())-dayStart(n.ts))/864e5); return d<=0?"きょう":d===1?"きのう":d+"日前"; }
-let WHAT=""; // 「何があった？」はどこにも残さない
 const KEY="nandepost-next-v1";
 let S; try{ S=JSON.parse(localStorage.getItem(KEY))||seed(); }catch(e){ S=seed(); }
 // 前の版で開いた端末にも、新しく足した入れ物を用意する（無いまま push すると画面が止まる）
@@ -578,6 +631,8 @@ function fillNew(s){ s.adultSaved=s.adultSaved||[]; s.homeHint=s.homeHint||{}; s
   s.metrics.flow=Object.assign({shown:0,backs:0,stops:0,think:0,thinkAfterBack:0,saves:0,picks:0,thinkList:0},s.metrics.flow||{});
   s.opened=s.opened||{}; s.acks=s.acks||{}; s.adultMode="list"; if(s.adultTab==="read") s.adultTab="today"; s.questions=[]; s.adultThanks=[]; return s; }
 fillNew(S);
+// 以前の「強さ」「何があった？」の途中からも、同じ気持ちの問いの欄へ。
+if(S.tf.step===2||S.tf.step===3) S.tf.step=S.tf.feel?4:1;
 // 2周目の端末に残っている分は今回の表示にだけ使う。以後、問いごとの返事数は保存しない。
 const readReplyCounts=new Map(Object.entries(S.rdN||{}));
 delete S.rdN;
@@ -722,11 +777,11 @@ const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしい�
   // 同じ URL を開き直しても、書きかけの流れは消さない。2回目以降の端末はノート（届いた返事が見える）から
   // 気持ちの入口（?feel=）から来たら、2回目以降の端末でも、その気持ちの流れから。書き始めた流れがあるときだけ、そちらを残す
   if(e==="teen"&&feelIn){ const tf=S.tf, started=S.entry==="teen"&&S.teenTab==="feel"&&(tf.before>0||tf.q||tf.ans||(tf.parts||[]).some(x=>x)); S.entry="teen";
-    if(!started){ S.teenTab="feel"; S.tf=newTf(feelIn,true); if(feelIn!=="nande") S.tf.step=2; S.tf.land=true; } }
+    if(!started){ S.teenTab="feel"; S.tf=newTf(feelIn,true); S.tf.land=true; } }
   else if(e==="teen"){ const inFlow=S.entry==="teen"&&S.teenTab==="feel"&&(S.tf.step>1||S.tf.feel); S.entry="teen";
     if(!inFlow){ if(S.metrics.teenFirst){ S.teenTab="home"; } else { S.teenTab="feel"; S.tf=newTf(feel==="nande"?"nande":null,true); } } }
   if(e==="adult"){ S.entry="adult"; S.adultTab="today"; if(t&&ADULT_TYPES[t]) S.adultType=t; }
-  // 何も指定が無ければ問いを出す側から（答える側はチラシ・サイトの URL か、上の切り替えから）
+  // 何も指定が無ければ問いを出す側から。応える側は専用の URL か「応える側へ」から。
   if(!S.entry){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; }
   save();
 })();
@@ -757,7 +812,7 @@ function closeSheet(){ sheetClose=null; $("#layer").innerHTML=""; ["app","bnav",
 // ブラウザ・スマホの「戻る」: シートか、並べる形で選んだ問いの札が出ている間だけ、履歴に1つ積む。戻るで1段もどり、外には出ない
 let navGuard=false, navIgnore=false, navT=0;
 const adultPick=()=>S.entry==="adult"&&S.adultTab==="today"&&S.adultMode==="list"&&aRun.why==="pick"&&!aRun.end;
-// 中高生の6段: 画面に「もどる」があるときだけ、戻るで1段もどす
+// 中高生の入力: 画面に「もどる」があるときだけ、戻るで1段もどす
 const teenBack=()=>S.entry==="teen"&&S.teenTab==="feel"?$('#app [data-act="tback"]'):null;
 function navDeeper(){ return !!$("#layer").innerHTML||adultPick()||!!teenBack(); }
 function syncNav(){ clearTimeout(navT); navT=setTimeout(()=>{ try{ const d=navDeeper();
@@ -787,18 +842,19 @@ function render(){
     tWatch.i=atEnd?tWatch.ids.length:index>=0?index:Math.min(tWatch.i,Math.max(0,tWatch.ids.length-1));
     if(tBrowse&&!pool.has(tBrowse.pin)) tBrowse=null;
   }
+  document.body.classList.toggle("teen",S.entry==="teen");
   document.body.classList.toggle("flow",inFlow);
   const watching=S.entry==="teen"&&!inFlow&&!!tWatch&&!teenEnd&&!tBrowse; document.body.classList.toggle("watching",watching);
-  const role=S.entry==="teen"||S.entry==="adult";
+  const teenDoor=S.entry==="teen"&&!tWatch&&!tBrowse&&!teenEnd&&(!inFlow||S.tf.step===1);
   $("#whoTag").textContent=S.entry==="staff"?"運営":"";
-  $("#roleSlot").innerHTML=!role?'':'<div class="role-seg" role="group" aria-label="使い方の切り替え">'+["teen","adult"].map(r=>'<button type="button" data-role="'+r+'" aria-pressed="'+(S.entry===r)+'">'+ROLE[r]+'</button>').join("")+'</div>';
+  $("#roleSlot").innerHTML=teenDoor?'<button type="button" class="btn-link other-side" data-role="adult">応える側へ →</button>':S.entry!=="adult"?'':'<div class="role-seg" role="group" aria-label="使い方の切り替え">'+["teen","adult"].map(r=>'<button type="button" data-role="'+r+'" aria-pressed="'+(S.entry===r)+'">'+ROLE[r]+'</button>').join("")+'</div>';
   let h='';
   if(!S.entry) h+=doorsView();
   else if(S.entry==="teen") h+=inFlow?teenFlow():teenHome();
   else if(S.entry==="adult") h+=adultView();
   else h+=staffView();
   // 問いを出す側の下の欄: つらいときの1行は見えたまま先頭に。載るまでの決まりは1行にたたむ（中身は同じ文。投稿する所には、たたまずに出ている）。
-  // 「応える側へ」の文字リンクは、上の切り替えと二重なので外した（応える側・運営の下の欄は前のまま）
+  // 応える側へは入口とノートの上から。応える側・運営の下の欄は前のまま。
   const NOTICE='問いと返事は、決まりと AI が確かめてから載ります。気になるものは運営が読みます。ノート・メモ・書きかけは、この端末の中だけに残ります。', SOSLINE='<p>つらいとき: あなたのいばしょ（チャット・24時間）／24時間子供SOSダイヤル 0120-0-78310</p>', STAFFLINK='<p class="help"><a href="#staff" style="color:inherit">運営の方へ</a></p>';
   if(!inFlow&&!watching) h+=S.entry==="teen"?'<footer>'+SOSLINE+'<details class="why"><summary>載る前に確かめる・ノートはこの端末だけ</summary>'+NOTICE+'</details>'+STAFFLINK+'</footer>':
      '<footer><p class="notice">'+NOTICE+'</p>'+SOSLINE+
@@ -810,11 +866,11 @@ function render(){
     document.querySelectorAll("#app button,#sendQ,#roleSlot button").forEach(el=>{ el.disabled=true; });
     const d=$("#doSend"); if(d) d.textContent="投稿中…";
   }
-  if(inFlow){ const key=S.tf.step+":"+(S.tf.after?1:0)+":"+(S.tf.sending?1:0)+":"+(S.tf.stop?1:0); if(key!==lastStepKey){ lastStepKey=key; const t=$("#stepTitle"); if(t) t.focus({preventScroll:true}); } } else lastStepKey="";
+  if(inFlow){ const key=S.tf.step+":"+(S.tf.land?1:0)+":"+(S.tf.sending?1:0)+":"+(S.tf.stop?1:0); if(key!==lastStepKey){ lastStepKey=key; const t=$("#stepTitle"); if(t) t.focus({preventScroll:true}); } } else lastStepKey="";
   if(!inFlow&&(teenEnd||aRun.end)){ const t=$("#endTitle"); if(t&&document.activeElement===document.body) t.focus({preventScroll:true}); }
 }
 function doorsView(){
-  return guide('どちらから？ <b>あとから上の札で、いつでも行き来できる</b>よ。')+
+  return guide('どちらから？ <b>あとから行き来できる</b>よ。')+
   '<div class="doors">'+
    '<button type="button" class="door" data-role="teen"><div class="feelrow" aria-hidden="true">'+["iraira","kanashii","moyamoya"].map(k=>'<img src="'+FEELS[k].img+'" alt="">').join("")+'</div><span class="who">問いを出す</span><h2>気持ちを「なんで？」にしてみる</h2><p>むかつく・へこんだ・なんかモヤモヤ。3分で「なんで？」にして、自分で答えてみる。届けたくなったら、問いの1文だけ。名前はいらない。</p></button>'+
    '<button type="button" class="door" data-role="adult"><img src="'+F("books")+'" alt=""><span class="who">応える</span><h2>届いた「なんで？」に、返事を書く</h2><p>問いを読む。自分のメモを書く。届けたい数行だけを返事にする。</p></button>'+
@@ -848,15 +904,16 @@ function teenEndView(){
   // 先に書き終えても、読み込みが終われば同じ画面に出す。選んだ問いは描き直しで入れ替えない。
   const pool=tbCards();
   if(SV.loaded&&e.nextId===undefined){
-    const from={feel:e.feel,rawFeel:e.feel}, opt={rich:teenRich};
-    const next=nextPick(from,pool.filter(q=>liveN(q)>0),opt)||nextPick(from,pool,opt);
+    const next=afterWriting(e.feel,pool);
     e.nextId=next?.q.id||null; e.nextWhy=next?.why;
   }
   const q=pool.find(q=>q.id===e.nextId);
   if(q){
-    const replies=q.replies.filter(r=>r.status==="live"), reply=replies[0];
-    h+='<section class="card end-reading"><span class="eyebrow">'+esc(e.nextWhy||'ほかの人の問い')+'</span><h3>'+esc(q.text)+'</h3>'+
-      (reply?'<div class="other" data-view="'+q.id+'"><b>'+esc(reply.from)+'の返事</b>'+esc(reply.text)+'</div>':'')+
+    const replies=q.replies.filter(r=>r.status==="live");
+    const second=replies.find(r=>r.from!==replies[0].from)||replies[1];
+    const pair=second?[replies[0],second]:replies;
+    h+='<section class="card end-reading"><span class="eyebrow">ほかの人の問い'+(e.nextWhy?'　'+esc(e.nextWhy):'')+'</span><h3>'+esc(q.text)+'</h3>'+
+      pair.map((r,i)=>'<div class="other"'+(i?'':' data-view="'+q.id+'"')+'><b>'+esc(r.from)+'の返事</b>'+esc(r.text)+'</div>').join("")+
       (replies.length===1&&!aiOf(q)?'<i class="rd-end" data-rd="'+q.id+'" aria-hidden="true"></i>':'')+
       '<button type="button" class="btn btn-secondary" data-next="'+q.id+'" data-nkind="teen">この問いを開く →</button></section>';
   }
@@ -874,12 +931,48 @@ function againSheet(id){ const n=S.teenNotes.find(x=>x.id===id); if(!n) return;
   b.onclick=()=>{ n.again={ans:ta.value.trim(),ts:Date.now()}; if(shows(n.again.ans)) n.flag=true; save(); closeSheet(); render(); toast("ノートに残した"); };
 }
 // 最初に見せる、みんなの問い（まだ読んでいない問いを先に）。ノートの先頭の札と、下のナビ「みんなの問い」が同じ問いから始まる
-function openingQ(){ const pick=nextPick(null,tbCards(),{rich:teenRich,rot:Math.floor(dayStart(Date.now())/864e5)}); return pick?.q||tbCards()[0]||null; }
+function afterWriting(feel,pool){
+  const from={feel,rawFeel:feel}, opt={rich:teenRich};
+  return nextPick(from,pool.filter(q=>liveN(q)>0),opt)||nextPick(from,pool,opt);
+}
+function waitingQuestion(){
+  const q=SV.mine.questions[0];
+  if(!q||!(q.status==="pending"||(q.status==="live"&&!q.answers?.length))) return null;
+  return {feel:feelOf(q.feel),rawFeel:q.feel||""};
+}
+function openingQ(){
+  const pool=tbCards(), from=waitingQuestion(), opt={rich:teenRich,rot:Math.floor(dayStart(Date.now())/864e5)};
+  // 投稿直後の札を読了前に閉じても、別の未読の問いがあれば並べてみる。
+  // 当時の表示は記録しない。今の候補から推定し、返事が増えていれば除外しない。
+  if(from){
+    const last=afterWriting(from.feel,pool)?.q;
+    if(last&&!grew(last)){
+      const read=new Set(readNow());
+      const other=nextPick(from,pool.filter(q=>q!==last&&!read.has(q.id)),opt);
+      if(other) return other.q;
+    }
+  }
+  return nextPick(from,pool,opt)?.q||pool[0]||null;
+}
+// 前後とも短い問いだけ、読点の位置で改行する。長文は画面幅に任せる。
+function questionLine(text){
+  const pieces=text.split("、");
+  if(pieces.length===2&&text.length>13&&pieces.every(s=>s.length>=5&&s.length<=11)){
+    return esc(pieces[0])+'、<br>'+esc(pieces[1]);
+  }
+  return esc(text);
+}
 function teenOpening(watch=false){
   const q=openingQ();
   if(!q) return "";
   const action=watch?'data-act="twatch" data-wfirst="'+q.id+'"':'data-next="'+q.id+'" data-nkind="teen" data-nfrom="home"';
-  return '<button type="button" class="paper teen-opening" '+action+'><span class="eyebrow">みんなの「なんで？」</span><strong>'+esc(q.text)+'</strong><span class="go">'+(grew(q)?'新しい返事を読む':watch?'ただ見る':q.replies.some(r=>r.status==="live")?'返事を読む':'この問いを読む')+' →</span></button>';
+  const from=watch&&waitingQuestion(), r=q.replies.find(r=>r.status==="live");
+  const lead=from?'ほかの人の問い':'みんなの「なんで？」';
+  const why=from?bridge(from,q):"";
+  const label=grew(q)?'新しい返事を読む':watch?'ただ見る':r?'返事を読む':'この問いを読む';
+  return '<button type="button" class="paper teen-opening '+posterStyle(q).tone+'" '+action+'>'+sky(0)+'<span class="eyebrow">'+lead+'</span>'+
+    (why?'<span class="link-why">'+esc(why)+'</span>':'')+'<strong>'+questionLine(q.text)+'</strong>'+
+    '<span class="open-foot"><span>'+(r?esc(r.from)+'の返事あり':'')+'</span><span class="go">'+label+' →</span></span></button>';
 }
 function teenHome(){
   if(teenEnd) return teenEndView();
@@ -924,7 +1017,7 @@ function teenHome(){
   function mineSec(){ if(!mine.length) return '';
     const at=new Map(SV.mine.questions.map((q,i)=>[q.id,i])), sent=mine.slice().sort((a,b)=>(at.has(a.id)?at.get(a.id):1e9)-(at.has(b.id)?at.get(b.id):1e9));
     const top=sent.slice(0,2), rest=sent.slice(2), f=top[0], waitingF=f.status==="live"&&!f.replies.some(r=>r.status==="live");
-    const hint=f.status==="pending"?'載ったら、ここが変わる。':waitingF?'返事が来たら、ここに封筒が届く。':'';
+    const hint=waitingF?'返事が来たら、ここに封筒が届く。':'';
     const support=q=>q.status==="held"&&(q.holdCode==="agy:harm"||q.holdCode==="support");
     // 過去の問いをたたんでも、相談先への道はたたまない。
     return '<section class="mine-top" aria-label="届けた問い">'+top.map(mineRow).join("")+(hint?'<p class="help">'+hint+'</p>':'')+
@@ -932,20 +1025,21 @@ function teenHome(){
       (rest.length?'<details class="why"><summary>前に届けた問い</summary><div class="sec">'+rest.map(mineRow).join("")+'</div></details>':'')+'</section>'; }
 }
 
-// ---- 中高生: 気持ちから（6段。ただの「なんで？」は4段） ----
-function pathOf(t){ return t.feel==="nande"?(t.direct?[4,5,6]:[1,4,5,6]):[1,2,3,4,5,6]; }
-const atResult=t=>t.step===6&&!t.stop&&(t.feel==="nande"||t.after>0);
+// ---- 中高生: 気持ちから → 問い → 自分の答え → 確認 ----
+// 旧版と同じ番号で下書きを再開できるようにする。
+const pathOf=t=>t.direct?[4,5,6]:[1,4,5,6];
+const atResult=t=>t.step===6&&!t.stop;
 function flowTop(t){
   return '<div class="flowtop watch-nav"><span class="eyebrow">'+(t.direct?'自分の「なんで？」':'気持ちから')+'</span>'+(atResult(t)?'':'<button type="button" class="quit" data-act="quit">やめる</button>')+'</div>';
 }
 // 「最初の1回を終えた」は、結果が出た時点で数える（しまうかどうかは本人が選ぶ）
 function markDone(t){ if(t.counted) return; t.counted=true; const first=!S.metrics.teenFirst; S.metrics.teenFirst=true;
   S.metrics.log.push({who:"teen",first,wrote:t.ans.trim().length>0&&t.ans.trim()!=="まだわからない",feel:t.feel,stopEnd:!!t.stop,src:S.metrics.src||"(なし)"}); }
-const wroteSomething=t=>!!(WHAT.trim()||t.q.trim()||t.ans.trim()||(t.parts||[]).some(x=>(x||"").trim()));
+const wroteSomething=t=>!!(t.q.trim()||t.ans.trim()||(t.parts||[]).some(x=>(x||"").trim()));
 // 穴の幅は、入れた字（無ければ例の字）に合わせる。最小6.5字ぶん、最大は行いっぱい（CSS の max-width）
 function partW(v,ph){ const n=Math.max(((v||"").length||0), ph?ph.length+3:0); return Math.max(6.5, Math.min(18, n*1.05+1)); }
 function builtQ(t){ if(t.free) return t.q; const segs=FEELS[t.feel].tpl[t.tpl].split("［］"); let s=""; segs.forEach((seg,i)=>{ s+=seg; if(i<segs.length-1) s+=(t.parts[i]||"").trim(); }); return s; }
-function blanksFilled(t){ if(t.free){ const v=t.q.trim(); return v.length>=5&&v!=="なんで"&&!/なんでは、んだろう/.test(v); } const n=FEELS[t.feel].tpl[t.tpl].split("［］").length-1; for(let i=0;i<n;i++){ if(!(t.parts[i]||"").trim()) return false; } return true; }
+function blanksFilled(t){ if(t.free){ const v=t.q.trim(); return v.length>=4&&v!=="なんで"&&!/なんでは、んだろう/.test(v); } const n=FEELS[t.feel].tpl[t.tpl].split("［］").length-1; for(let i=0;i<n;i++){ if(!(t.parts[i]||"").trim()) return false; } return true; }
 function teenFlow(){
   const t=S.tf, fe=t.feel?FEELS[t.feel]:null; let h=flowTop(t);
   // 前の版にあった「手直しの1枚」（sending）は、問いができた1枚に畳んだ。その途中で閉じた端末が開いても止まらないように、印だけ下ろす
@@ -956,31 +1050,19 @@ function teenFlow(){
     '<p class="help">この問いは、だれにも届けていない。どこにも送っていない。</p>';
   // 気持ちの入口から来た1枚目。まだ何も選んでいない・書いていないときだけ
   const L=t.land&&fe?LAND[t.feel]:null;
-  if(L&&!t.before&&!t.q.trim()&&(t.step===2||t.step===4))
+  if(L&&!t.before&&!t.q.trim()&&t.step===4)
     return teenOpening()+'<section class="feel-land" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'"><img src="'+fe.img+'" alt=""><h2 id="stepTitle" tabindex="-1">'+L.h+'</h2>'+
       '<p class="facts">3分・名前はいらない・届けるかは自分で決める</p><button type="button" class="btn btn-primary" data-act="landgo">ここから問いを書く</button></section>'+
       (L.heavy?softLine():'');
   if(t.step===1){
-    h=teenOpening()+'<h2 class="stephead" id="stepTitle" tabindex="-1">いま、どんな気持ち？</h2><p class="lead-in">ひとつ選んで、自分の「なんで？」を書く。名前はいらない。</p>';
+    h=teenOpening()+'<h2 class="stephead" id="stepTitle" tabindex="-1">いま、どんな気持ち？</h2><p class="lead-in">選んだら、すぐ書ける。名前はいらない。</p>';
     h+='<div class="feels" role="group" aria-label="気持ち">'+FEEL_KEYS.map(k=>'<button type="button" class="feel" data-feel="'+k+'"><img src="'+FEELS[k].img+'" alt=""><span>'+FEELS[k].name+'</span><small>'+FEELS[k].sub+'</small></button>').join("")+'</div>';
     h+='<details class="why"><summary>なんでこれやるの？</summary>気持ちに名前をつけると、少し落ちつくことがあります。</details>';
     h+='<button type="button" class="btn btn-secondary" data-act="firstDone">きょうはここまで</button>';
   }
-  if(t.step===2){
-    h+='<div class="feel-hero"><img src="'+fe.img+'" alt=""></div>';
-    h+='<h2 class="stephead" id="stepTitle" tabindex="-1" style="text-align:center">「'+fe.name+'」は、いまどのくらい？</h2>';
-    h+='<div class="scale" role="group" aria-label="強さ" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'">'+[1,2,3,4,5].map(i=>'<button type="button" data-before="'+i+'" aria-pressed="'+(t.before===i)+'"><span class="dot" style="width:'+(8+i*4)+'px;height:'+(8+i*4)+'px"></span>'+LEVELS[i-1]+'</button>').join("")+'</div>';
-    h+='<div class="row"><button type="button" class="btn-link" data-act="tback">もどる</button></div>';
-  }
-  if(t.step===3){
-    h+='<h2 class="stephead" id="stepTitle" tabindex="-1">'+miniFeel(t)+'何があった？</h2>';
-    h+='<div class="prompt"><label for="tWhat" class="help" style="font-family:var(--text);font-weight:400">ここに書いたことは、ノートにも入らない。どこにも残らない。書かなくてもいい。</label><textarea class="box" id="tWhat" maxlength="120" placeholder="例: 部活で、また自分だけ言われた">'+esc(WHAT)+'</textarea></div>';
-    h+='<div id="crisisSlot">'+(shows(WHAT)?crisisCard():'')+'</div>';
-    h+='<div class="row end"><button type="button" class="btn-link" data-act="tback">もどる</button><button type="button" class="btn btn-primary" data-act="tnext">次へ</button></div>';
-  }
   if(t.step===4){
     const ex=S.questions.filter(q=>q.feel===t.feel&&q.status==="live"&&!q.mine).slice(0,2);
-    h+='<h2 class="stephead" id="stepTitle" tabindex="-1">'+miniFeel(t)+'「なんで？」の形にしてみよう</h2>';
+    h+='<h2 class="stephead" id="stepTitle" tabindex="-1">'+miniFeel(t)+'「なんで？」を書いてみよう</h2>';
     const source=readingDraft?.flow===t&&tbCards().find(q=>q.id===readingDraft.id);
     if(source) h+='<div class="quote">読んだ問い<br>'+esc(source.text)+'</div>';
     else if(t.direct) h+='<p class="lead-in">自分の言葉でひとつ。届けるかは、あとで決める。</p>';
@@ -994,21 +1076,15 @@ function teenFlow(){
   }
   if(t.step===5){
     const nd=t.feel==="nande";
-    h+='<h2 class="stephead" id="stepTitle" tabindex="-1">'+miniFeel(t)+(nd?'先に、自分の予想を1つ':'友だちに、こう聞かれたら？')+'</h2>';
+    h+='<h2 class="stephead" id="stepTitle" tabindex="-1">'+miniFeel(t)+(nd?'どうしてだと思う？':'友だちに、こう聞かれたら？')+'</h2>';
     h+='<p class="bigq">'+esc(t.q)+'</p>';
-    h+='<div class="prompt"><label for="tAns">'+(nd?'まちがっててもいい。':'あなたなら、なんて答える？')+'</label>';
-    h+='<textarea class="box" id="tAns" maxlength="200" placeholder="たぶん、">'+esc(t.ans)+'</textarea></div>';
-    h+='<div id="crisisSlot">'+(shows(t.ans)?crisisCard():'')+'</div>';
-    h+='<div class="post2"><button type="button" class="btn btn-secondary" data-start="まだわからない"'+(t.ans.trim()?' disabled':'')+'>まだわからない</button><button type="button" class="btn btn-primary" data-act="tnext" id="ansNext"'+(t.ans.trim()?'':' disabled')+'>この答えで進む</button></div><button type="button" class="btn-link" data-act="tback">もどる</button>';
+    h+='<div class="prompt"><label for="tAns">'+(nd?'いまの予想は？':'あなたなら、なんて答える？')+'</label>';
+    h+='<textarea class="box" id="tAns" maxlength="200" aria-describedby="ansHelp" placeholder="たぶん、">'+esc(t.ans)+'</textarea><span id="ansHelp" class="help">途中でもいい。書いた分は自分のノートに残るよ。</span></div>';
+    h+='<div id="crisisSlot">'+(shows(t.q+" "+t.ans)?crisisCard():'')+'</div>';
+    h+='<div class="post2"><button type="button" class="btn btn-secondary" data-start="まだわからない">まだわからない</button><button type="button" class="btn btn-secondary" data-act="tnext" id="ansNext"'+(t.ans.trim()?'':' disabled')+'>この答えで進む</button></div><button type="button" class="btn-link" data-act="tback">もどる</button>';
   }
   if(t.step===6){
-    const flag=shows(WHAT+" "+t.q+" "+t.ans);
-    if(t.feel!=="nande"&&!t.after){
-      h+='<h2 class="stephead" id="stepTitle" tabindex="-1">答えてみて、いまの「'+fe.name+'」は？</h2>';
-      h+='<div class="scale" role="group" aria-label="いまの強さ" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'">'+[1,2,3,4,5].map(i=>'<button type="button" data-after="'+i+'"><span class="dot" style="width:'+(8+i*4)+'px;height:'+(8+i*4)+'px"></span>'+LEVELS[i-1]+'</button>').join("")+'</div>';
-      h+='<div class="row"><button type="button" class="btn-link" data-act="tback">もどる</button></div>';
-      return h+softLine();
-    }
+    const flag=shows(t.q+" "+t.ans);
     // 問いができた1枚で、そのまま投稿できる（12-02 本人「問いができた段階で投稿するか…ここで止まるユーザーが多そう」。1周目で増えた「投稿する文を見る」→ 手直しの1枚は、ここに畳んだ）。
     // 名前・学校を消す確かめは残す: 問いの文は、この画面で直せる欄にして、すぐ下に「消してね」を置く。投稿しない道（ノートにしまう）は、投稿と同じ大きさ
     h+='<h2 class="stephead" id="stepTitle" tabindex="-1">'+(t.feel==="nande"?'問い、1つできた。':'問い、できた！')+'</h2>'+
@@ -1016,10 +1092,10 @@ function teenFlow(){
       '<p id="sendNote" class="help" style="margin:0">応える人に届くのは、この1文だけ。名前・学校・だれかの名前が入っていたら、ここで消してね。</p>'+
       '<p class="warn" id="sendWarn"'+(t.warn?'':' hidden')+'>'+esc(t.warn||"")+'</p></div>'+
       (t.ans?'<p class="help" style="margin:0">'+(t.feel==="nande"?'あなたの予想':'あなたの答え')+'（届かない）　'+esc(t.ans)+'</p>':'');
-    h+='<div id="crisisSlot">'+(flag?crisisCard():'')+'</div>'; if(!flag&&t.feel!=="nande"&&(t.after>t.before||t.after===5)) h+=softLine().replace('<details','<details id="flowSoft"');
+    h+='<div id="crisisSlot">'+(flag?crisisCard():'')+'</div>';
     h+='<div class="post2"><button type="button" class="btn btn-primary" data-act="dosend" id="doSend"><img src="'+F("send")+'" alt="">投稿する</button><button type="button" class="btn btn-secondary" data-fin="keep">ノートにしまう</button></div>'+
       '<p class="help">ノートは自分だけ。投稿すると、決まりと AI が確かめてから、なんでポストに載る（気になるものは運営が読む）。返事は、すぐには来ない。</p>'+
-      (t.feel==="nande"?'':'<button type="button" class="btn-link" data-act="reafter">気持ちを選び直す</button>');
+      '<button type="button" class="btn-link" data-act="tback">もどる</button>';
   }
   // 流れのどの段でも、相談先への道を1つ残す。大きいカードが出ている間は隠しておき、言葉を直してカードが下がったら出す（updateCrisisSlot が切り替える）
   if(h.indexOf('id="flowSoft"')<0) h+=softLine().replace('<details','<details id="flowSoft"'+(h.indexOf('class="crisis"')<0?'':' hidden'));
@@ -1047,11 +1123,11 @@ async function doPost(){
 }
 function finishTeen(kind){
   const t=S.tf;
-  const flag=shows(WHAT+" "+t.q+" "+t.ans);
+  const flag=shows(t.q+" "+t.ans);
   const note={id:uid("n"),date:"きょう",ts:Date.now(),feel:t.feel,before:t.feel==="nande"?0:t.before,after:t.feel==="nande"?0:t.after,q:t.q,ans:t.ans,own:"",sent:kind==="sent",flag};
   S.teenNotes.push(note);
   markDone(t);
-  WHAT=""; S.tf=newTf(); S.teenTab="home"; save();
+  S.tf=newTf(); S.teenTab="home"; save();
   if(kind==="read"){ render(); openReading(note.id,note.feel); toast("ノートにしまいました"); return; }
   teenEnd={kind,q:note.q,ans:note.ans,feel:note.feel}; render(); window.scrollTo(0,0);
 }
@@ -1091,8 +1167,48 @@ function watchPick(first,skip){ const pool=tbCards(), sk=new Set(skip||[]);
   return [...(f?[f]:[]),...shuffleSeed(pool.filter(q=>q!==f&&!sk.has(q.id)),Math.floor(Math.random()*2**31)).sort((a,b)=>rk(a)-rk(b))].slice(0,W_N).map(q=>q.id); }
 // 見ていない問いが、まだ残っているか（区切りの1枚の「もう少し見る」を出すか）
 const watchLeft=()=>!!tWatch&&tbCards().some(q=>!tWatch.seen.includes(q.id)&&!tWatch.ids.includes(q.id)&&!seenNow().includes(q.id));
+// C2 と同じく、本文から大きい語を自動で選ばない。表に無い問いは全文を同じ大きさにする。
+function posterStyle(q){
+  const quiet=shows(q.text)||WOR?.isQuiet?.(q.id);
+  const hook=quiet?"":WOR?.posterWord?.(q)||"";
+  return {tone:quiet?"calm":hook?"loud":"worry",hook};
+}
+// 絵の中に文字は入れない。紙飛行機、夜のまち、舟。見出しの読み上げは問いの1文だけ。
+function sky(i){
+  const scene=[
+    '<circle cx="287" cy="60" r="42" fill="#ffb997"/>'+
+    '<path d="M-6 82Q34 24 100 73T208 80T370 65V142H-6" fill="#fff" opacity=".72"/>'+
+    '<path d="M-8 102Q40 70 109 108T254 106T368 89V144H-8" fill="#9bc6ed"/>'+
+    '<path d="M-10 118Q35 88 94 115T210 116T370 122V144H-10" fill="#527ab8"/>'+
+    '<path class="trail" d="M-3 77C28 83 67 26 102 55S82 97 83 67Q84 43 175 61" fill="none" stroke="#244fc7" stroke-width="2.5" stroke-dasharray="5 7"/>'+
+    '<g class="plane" stroke="#203047" stroke-width="3" stroke-linejoin="round"><path fill="white" d="M145 37L251 13L205 89L186 58Z"/><path fill="#accbff" d="M186 58L180 81L197 75L193 62L251 13Z"/><path fill="#244fc7" d="M180 81L193 62L197 75Z"/></g>',
+    '<path d="M244 8A36 36 0 1 0 276 62A36 36 0 0 1 244 8" fill="#ffe680"/>'+
+    '<path d="M0 115Q70 41 150 89T360 76V142H0" fill="#a9afed"/>'+
+    '<path fill="#5364a8" d="M0 129V91L26 71L52 91V109L82 88L109 108V72L151 43L193 72V97L209 86L247 110L275 90L293 104V76L335 47L360 70V140H0Z"/>'+
+    '<path fill="#273f79" d="M0 140V116L40 93L77 115L100 102L140 130L193 90L240 124L270 106L311 126L360 97V140Z"/>'+
+    '<path stroke="#ffe680" stroke-width="8" stroke-dasharray="7 6" d="M132 78h37M17 94h18M308 85h37M185 116h21M37 117h14"/>'+
+    '<path d="M58 21v16m-8-8h16M98 52v8m-4-4h8M179 12v12m-6-6h12M305 28v14m-7-7h14" stroke="white" stroke-width="3"/>',
+    '<circle cx="90" cy="65" r="43" fill="#ffe680"/>'+
+    '<path d="M0 93L49 61L109 88L142 73L214 97L304 54L360 86V140H0Z" fill="#7dc4c1"/>'+
+    '<path d="M0 94Q45 82 90 94T180 94T270 94T360 94V140H0" fill="#437cb9"/>'+
+    '<g stroke="#203047" stroke-width="3" stroke-linejoin="round"><path d="M121 82L161 90L192 26L222 90L265 78L230 112H155Z" fill="white"/><path d="M162 90L222 90L195 109Z" fill="#ffaf95"/><path fill="#bad4fa" d="M193 27L222 90H194Z"/></g>'+
+    '<path d="M0 115Q48 104 98 115T195 115T290 115T380 115V150H0" fill="#254fb6"/>'+
+    '<path d="M40 103h28m26 22h24m147-18h20m-89 20h31" stroke="#fff" stroke-width="3"/>'+
+    '<path d="M274 28q8-3 12 5q5-8 14-7M240 44q6-2 10 4q4-6 11-5" fill="none" stroke="#203047" stroke-width="3"/>'
+  ];
+  return '<svg class="sky" viewBox="0 0 360 140" aria-hidden="true" fill="none" stroke-linecap="round">'+scene[i%scene.length]+'</svg>';
+}
+function watchPoster(q,i){
+  const {tone,hook}=posterStyle(q);
+  const meta=q.theme||(q.rawFeel?FEELS[q.feel].name:"");
+  return '<div class="poster '+tone+' sky-'+(i%3)+'">'+
+    (meta?'<span class="post-label">'+esc(meta)+'</span>':'')+
+    (hook?'<span class="hook" aria-hidden="true" style="--len:'+Array.from(hook).length+'">'+esc(hook)+'</span>':'')+
+    '<h2 class="wq'+(q.text.length>36?' long':'')+'">'+questionLine(q.text)+'</h2>'+
+    (tone==="loud"?"":sky(i))+'</div>';
+}
 function watchTop(i){
-  return '<div class="flowtop watch-nav"><span class="whint">みんなの「なんで？」</span>'+(i?'<button type="button" class="wprev" data-act="twPrev">↑ 前の問い</button>':'')+'</div>';
+  return '<div class="flowtop watch-nav"><span class="whint"><img src="'+MARK+'" alt="">みんなの「なんで？」</span>'+(i?'<button type="button" class="wprev" data-act="twPrev">↑ 前の問い</button>':'')+'</div>';
 }
 const watchStop='<button type="button" class="btn btn-secondary" data-act="twClose" data-wend="1">きょうはここまで</button>';
 function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id===id)).filter(Boolean), n=qs.length;
@@ -1100,11 +1216,14 @@ function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id==
   let h='<div class="watch" id="watch" tabindex="0" role="region" aria-label="みんなの「なんで？」。1画面に1問。下へ送ると次の問い">';
   h+=qs.map((q,i)=>{ const rs=q.replies.filter(r=>r.status==="live"), ai=aiOf(q), r=rs[0];
     const next=qs[i+1];
-    return '<section class="wcard" data-wid="'+q.id+'" aria-label="'+(i+1)+'つめの問い">'+watchTop(i)+'<div class="wbody"><div class="whead"><img class="wfeel" src="'+FEELS[q.feel].img+'" alt="'+FEELS[q.feel].name+'">'+
-      '<span class="meta">'+esc(q.theme||FEELS[q.feel].name)+'</span></div><h2 class="wq'+(q.text.length>44?' long':'')+'">'+esc(q.text)+'</h2>'+
-      (r?'<div class="other wpeek"><b>'+esc(r.from)+' の考え</b><span class="wtxt">'+esc(r.text)+'</span></div>':'<p class="help" style="margin:0">'+(ai?'古典の言葉（AI が選んだ）がある。':'返事はまだ。')+'</p>')+
-      '<button type="button" class="btn btn-secondary w-read" data-next="'+q.id+'" data-nkind="teen" data-nfrom="watch">この問いを開く →<small>ここから書くこともできる</small></button></div>'+
-      '<div class="wact"><button type="button" class="btn btn-secondary watch-next" data-act="twNext">'+(next?'<small>次に読む問い<span class="go">'+(liveN(next)?'人の返事あり　':'')+'↓</span></small><span class="t">'+esc(next.text)+'</span>':'ここでひと区切り ↓')+'</button></div>'+watchStop+'</section>'; }).join("");
+    const label=r?"返事を読む":ai?"この問いを開く":"ここから書く";
+    return '<section class="wcard" data-wid="'+q.id+'" aria-label="みんなの問い">'+watchTop(i)+'<div class="wbody">'+watchPoster(q,i)+
+      (r?'<div class="other wpeek"><b>'+esc(r.from)+' の考え</b><span class="wtxt">'+esc(r.text)+'</span></div>':'')+
+      '<button type="button" class="btn w-read" data-next="'+q.id+'" data-nkind="teen" data-nfrom="watch">'+(r?NAV_ICON.mail:'')+label+
+      (r||ai?'<small>ここから書く</small>':'<small class="full">全文を読む</small>')+' →</button></div>'+
+      '<div class="wact"><button type="button" class="btn btn-secondary watch-next" data-act="twNext">'+
+      (next?'<small>つぎの問い ↓<span class="go">'+(liveN(next)?'人の返事あり':esc(next.theme||(next.rawFeel?FEELS[next.feel].name:"")))+'</span></small><span class="t">'+esc(next.text)+'</span>':'ここでひと区切り ↓')+'</button></div>'+
+      watchStop+'<p class="whelp">つらいとき　あなたのいばしょ（チャット・24時間）<br>24時間子供SOSダイヤル　0120-0-78310</p></section>'; }).join("");
   // 区切りの1枚。止める側を先に、同じ大きさで置く
   // 見ていない問いが残っていなければ「もう少し見る」を出さない（同じ問いをまた回さない）
   const more=watchLeft();
@@ -1114,6 +1233,7 @@ function teenWatchView(){ const qs=tWatch.ids.map(id=>S.questions.find(x=>x.id==
   return h+'</div>'; }
 function watchSee(){ if(!tWatch) return; const id=tWatch.ids[tWatch.i], q=id&&S.questions.find(x=>x.id===id); if(q&&!tWatch.tr.includes(id)){
     const peek=document.querySelector('.wcard[data-wid="'+q.id+'"] .wpeek');
+    if(!RM) document.querySelector('.wcard[data-wid="'+q.id+'"]')?.classList.add("arrived");
     tWatch.tr.push(id); trk("question",q.id,q.theme,!!peek?.clientHeight);
   }
   clearTimeout(watchRd); if(q) watchRd=setTimeout(()=>watchRead(q),2500); }
@@ -1126,13 +1246,15 @@ function watchRead(q){ if(!tWatch||tBrowse||document.hidden||$("#layer").innerHT
   if(qq&&qq.classList.contains("clamp")) return; if(t&&t.scrollHeight>t.clientHeight+1) return; gotRead(q.id); }
 function watchSize(){ const el=$("#watch"); if(!el||!tWatch) return null; const nav=$("#bnav"), nh=nav&&!nav.hidden?nav.getBoundingClientRect().height:0;
   el.style.height=Math.max(300,Math.floor(window.innerHeight-el.getBoundingClientRect().top-nh))+"px"; watchFit(el); el.scrollTop=tWatch.i*el.clientHeight; return el; }
-// 長い問いで1枚に収まらないとき: 返事の出だしをたたむ → まだ足りなければ問いを行数で切って「…」にする（黙って切らない）。切ったら、ぜんぶ読める行き先を必ず置く
+// 長い問いで1枚に収まらないとき: 絵を省く → 返事の出だしをたたむ → まだ足りなければ問いを行数で切って「…」にする（黙って切らない）。切ったら、ぜんぶ読める行き先を必ず置く
 function watchFit(el){ el.querySelectorAll(".wcard:not(.wend)").forEach(c=>{ const b=c.querySelector(".wbody"), q=c.querySelector(".wq"); if(!b||!q) return;
-  c.classList.remove("tight"); q.classList.remove("clamp"); q.style.webkitLineClamp="";
-  const over=()=>b.scrollHeight>b.clientHeight+1;
+  c.classList.remove("compact","tight"); q.classList.remove("clamp"); q.style.webkitLineClamp="";
+  const poster=c.querySelector(".poster");
+  const over=()=>b.scrollHeight>b.clientHeight+1||poster.scrollHeight>poster.clientHeight+1;
+  if(over()) c.classList.add("compact");
   if(over()){ c.classList.add("tight");
     if(over()){ const lh=parseFloat(getComputedStyle(q).lineHeight)||29; let n=Math.max(2,Math.round(q.getBoundingClientRect().height/lh)); q.classList.add("clamp");
-      while(n>2){ n--; q.style.webkitLineClamp=String(n); if(!over()) break; } } }
+      while(n>1){ n--; q.style.webkitLineClamp=String(n); if(!over()) break; } } }
   }); }
 function watchRefit(){ const e=$("#watch"); if(e&&tWatch) watchFit(e); }
 function watchMount(){ window.scrollTo(0,0); const el=watchSize(); if(!el) return; watchSee();
@@ -1156,19 +1278,39 @@ const seenNow=()=>{ try{ return TRK?TRK.seen():[]; }catch(e){ return []; } };
 // 2回目に開いたとき、先頭が前回と同じ問い・同じ返事にならないように（rd＝読み切った問いの id。数や「未読」の札は出さない。変えるのは並びだけ）
 const teenRich=(q,rd)=>(rd&&rd.has(q.id)?0:20)+(q.replies.some(r=>r.status==="live")?12:aiOf(q)?1:0);
 const adultRich=q=>(q.hasAsker?1:0)+(q.replies.some(r=>r.status==="live")?0:1);    // 応える側: 問いを書いた子がいる・まだだれも応えていない問いを先に
+// 実際に表示される分野・気持ち・返事の立場だけを手がかりにする。
+function bridge(from,q){
+  if(!from) return "";
+  const a=from.replies?.find(r=>r.status==="live"), b=q.replies.find(r=>r.status==="live");
+  if(a&&b&&a.from!==b.from) return "今度は「"+b.from+"」の考え";
+  if(from.theme&&q.theme&&from.theme!==q.theme&&from.rawFeel&&from.rawFeel===q.rawFeel&&q.feel!=="nande") return "同じ「"+FEELS[q.feel].name+"」、今度は「"+q.theme+"」";
+  if(from.theme&&q.theme&&from.theme!==q.theme) return "「"+from.theme+"」から「"+q.theme+"」へ";
+  if(q.rawFeel&&q.feel!=="nande"){
+    const name="「"+FEELS[q.feel].name+"」";
+    if(q.rawFeel===from.rawFeel) return "同じ"+name+"から生まれた問い";
+    if(from.rawFeel&&from.feel!=="nande") return "「"+FEELS[from.feel].name+"」から"+name+"へ";
+    return from.theme?"「"+from.theme+"」から"+name+"へ":name+"から出た問い";
+  }
+  return q.theme&&q.theme!==from.theme?"「"+q.theme+"」から":"";
+}
 function nextPick(from,pool,opt){ opt=opt||{};
   const seen=new Set([...seenNow(),...(opt.skip||[]),from&&from.id||""]);
   const cand=pool.filter(q=>!seen.has(q.id)); if(!cand.length) return null;
   const done=new Set(S.questions.filter(q=>seen.has(q.id)&&q.theme).map(q=>q.theme));
   const far=q=>!!(from&&from.theme&&q.theme&&q.theme!==from.theme), same=q=>!!(from&&from.rawFeel&&q.rawFeel===from.rawFeel);
   const rd=new Set(readNow());
-  const score=q=>(far(q)?(same(q)?8:done.has(q.theme)?2:4):(same(q)?3:0))+(opt.rich?opt.rich(q,rd):0);
+  const prev=opt.rich===teenRich&&from?.replies?.find(r=>r.status==="live");
+  const change=q=>prev&&q.replies.some(r=>r.status==="live"&&r.from!==prev.from);
+  // 分野のない問いでも、別の気持ちからの問いを候補にできる。
+  const otherFeel=q=>opt.rich===teenRich&&from&&q.rawFeel&&q.rawFeel!=="nande"&&q.rawFeel!==from.rawFeel;
+  const score=q=>(change(q)?2:0)+(otherFeel(q)?1:0)+(far(q)?(same(q)?8:done.has(q.theme)?2:4):(same(q)?3:0))+(opt.rich?opt.rich(q,rd):0);
   const ranked=cand.map((q,i)=>[score(q),i,q]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]);
   const ties=ranked.filter(x=>x[0]===ranked[0][0]), q=ties[(opt.rot||0)%ties.length][2];
   const why=far(q)&&same(q)?'同じ「'+FEELS[q.feel].name+'」から生まれた、ちがう分野の問い':far(q)?'ちがう分野「'+q.theme+'」から':same(q)?'同じ「'+FEELS[q.feel].name+'」から生まれた、ほかの人の問い':(from&&from.theme&&q.theme===from.theme)?'同じ「'+q.theme+'」から、もう1つ':(opt.rich===teenRich&&from&&q.rawFeel&&q.rawFeel!==from.rawFeel)?'「'+FEELS[q.feel].name+'」から出た問い':'';
-  return {q,why}; }
+  return {q,why:opt.rich===teenRich&&from?(bridge(from,q)||why):why}; }
 function nextMarks(q,kind){ const n=q.replies.filter(r=>r.status==="live").length, ai=aiOf(q);
-  return kind==="teen"?([n?'返事 '+n+'人':'',ai?'古典の言葉 '+ai.voices.length+'つ':''].filter(Boolean).join("・")||'返事はまだ'):(n?'返事 '+n+'人':'まだだれも応えていない'); }
+  if(kind==="teen") return n?"人の返事あり":ai?"古典の言葉あり":"";
+  return (n?'返事 '+n+'人':'まだだれも応えていない'); }
 function nextCard(n,kind,lead){ if(!n) return '';
   return '<button type="button" class="nextq" data-next="'+n.q.id+'" data-nkind="'+kind+'"><span class="eyebrow">'+lead+'</span>'+(n.why?'<span class="why">'+esc(n.why)+'</span>':'')+
     '<span class="t">'+esc(n.q.text)+'</span><span class="go"><span>'+esc(nextMarks(n.q,kind))+'</span><b>'+(kind==="teen"?'読む':'考えてみる')+' →</b></span></button>'; }
@@ -1183,7 +1325,7 @@ function teenBrowseView(){
     (!active&&gs.length>1?'<div class="chips genres" role="group" aria-label="どのジャンルの問いを見る？">'+['',...gs].map(g=>'<button type="button" class="chip-btn" data-tgenre="'+esc(g)+'" aria-pressed="'+((tBrowse.genre||"")===g)+'">'+(g?esc(g):'ぜんぶ')+'</button>').join("")+'</div>':'');
   if(!shown.length) h+='<p class="help">'+(SV.loaded?'いま読める問いはありません。':'問いを読みこんでいます…')+'</p>';
   h+='<div class="list">'+shown.map(q=>{ const rs=q.replies.filter(r=>r.status==="live"), ai=aiOf(q), open=tBrowse.open.includes(q.id);
-    const marks='<span class="marks"><span class="pill tag">'+(rs.length?'返事 '+rs.length+'人':'返事はまだ')+'</span>'+(ai?'<span class="pill tag">古典の言葉 '+ai.voices.length+'つ</span>':'')+'</span>';
+    const marks=open?'':'<span class="marks"><span class="pill tag">'+(rs.length?'返事 '+rs.length+'人':'返事はまだ')+'</span>'+(ai?'<span class="pill tag">古典の言葉 '+ai.voices.length+'つ</span>':'')+'</span>';
     return '<div class="card tbq" id="tbq-'+q.id+'"><span class="meta">'+dotOf(q.feel)+esc(q.theme||FEELS[q.feel].name)+'</span><span class="t">'+esc(q.text)+'</span>'+marks+
       (!open?'<button type="button" class="btn btn-secondary" data-tbopen="'+q.id+'">'+(rs.length?'返事を読む':ai?'古典の言葉を読む':'この問いを開く')+'</button>':'')+
       (open?(rs.length?'<span class="subhead">人の返事</span><div class="others">'+rs.map(r=>'<div class="other"><b>'+esc(r.from)+' の考え</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+(ai?(rs.length?aiFold(ai):'<span class="subhead">古典の言葉（AI が選んだ）</span>'+aiBlock(ai)):'')+
@@ -1193,7 +1335,7 @@ function teenBrowseView(){
         // 重さは「次に読むなら」「きょうはここまで」と同じ（青くしない。読むたびに書くことを求めない）
         (tWatch?'<div class="watch-editor sec">'+ownEditor(q,true)+'</div>':'<button type="button" class="btn btn-secondary write-here" data-tbown="'+q.id+'"><small>ノートに残す・自分の「なんで？」にする</small><span>「'+esc(head(q,9))+'」から書く</span></button>')+
         // 読み終えたところに、次の問いを1つ（問いの1文で）。止める側（とじる）は、進む側と同じ大きさのボタンにする
-        nextCard(tWatch?(following?{q:following}:null):nextPick(q,tbCards(),{rich:teenRich,skip:tBrowse.open}),"teen","次に読むなら")+
+        nextCard(tWatch?(following?{q:following,why:bridge(q,following)}:null):nextPick(q,tbCards(),{rich:teenRich,skip:tBrowse.open}),"teen","次に読むなら")+
         '<button type="button" class="btn btn-secondary" data-act="readDone">きょうはここまで</button>':'')+'</div>'; }).join("")+'</div>';
   // 1問を開いて読んでいるあいだは、一覧の道具（引き直し・自分の問いを出す）を出さない。読み終えた所の次の一歩を2つ（残す・次の問い）に収める。とじると戻る
   const reading=shown.some(q=>tBrowse.open.includes(q.id));
@@ -1661,7 +1803,6 @@ function openLetter(qid,rid){
 
 // ---- 操作 ----
 function grabTeen(){ const t=S.tf;
-  if(t.step===3){ const el=$("#tWhat"); if(el) WHAT=el.value; }
   if(t.step===4){ if(t.free){ const el=$("#tQ"); if(el) t.q=el.value; } else { document.querySelectorAll("[data-part]").forEach(el=>{ t.parts[+el.dataset.part]=el.value; }); t.q=builtQ(t); } }
   if(t.step===5){ const el=$("#tAns"); if(el) t.ans=el.value; }
   if(atResult(t)){ const el=$("#sendQ"); if(el) t.q=el.value; } }
@@ -1688,7 +1829,7 @@ document.addEventListener("click",e=>{
     if(mine.length>80){ own.focus(); return; }
     if($("#layer").innerHTML) closeSheet();
     S.tf=newTf("nande",true); S.tf.free=true; S.tf.q=mine;
-    readingDraft={flow:S.tf,id:source.id}; WHAT=""; tBrowse=null; tWatch=null;
+    readingDraft={flow:S.tf,id:source.id}; tBrowse=null; tWatch=null;
     S.teenTab="feel"; save(); render(); window.scrollTo(0,0); return;
   }
   if(t.dataset.tbown){ tbOwnSheet(t.dataset.tbown); return; }
@@ -1710,14 +1851,13 @@ document.addEventListener("click",e=>{
     $("#delYes").onclick=()=>{ S.teenNotes=S.teenNotes.filter(x=>x.id!==id); save(); closeSheet(); render(); toast("消しました"); }; $("#closeSheet").onclick=()=>{ closeSheet(); render(); }; return; }
   if(t.dataset.copymemo){ const m=S.adultMemos[+t.dataset.copymemo]; if(m) copyText(m.q+"\n"+m.text,"メモをコピーしました"); return; }
   if(t.dataset.entry){ S.entry=t.dataset.entry; if(S.entry==="teen"){ S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); } save(); render(); window.scrollTo(0,0); return; }
-  if(t.dataset.tab){ if(S.entry==="teen"){ S.teenTab=t.dataset.tab; if(t.dataset.tab==="feel"){ S.tf=newTf(); WHAT=""; } } else { if(t.dataset.tab==="today"&&S.adultTab==="today"&&S.adultMode==="list"&&aRun.why==="pick"){ aRun.stopped=false; aRun.why=""; } S.adultTab=t.dataset.tab; } save(); render(); window.scrollTo(0,0); return; }
-  if(t.dataset.feel){ S.tf=newTf(t.dataset.feel); if(t.dataset.feel!=="nande") S.tf.step=2; save(); render(); window.scrollTo(0,0); return; }
-  if(t.dataset.before){ S.tf.before=+t.dataset.before; S.tf.step=3; save(); render(); window.scrollTo(0,0); return; }
-  if(t.dataset.after){ S.tf.after=+t.dataset.after; markDone(S.tf); save(); render(); window.scrollTo(0,0); return; }
+  if(t.dataset.tab){ if(S.entry==="teen"){ S.teenTab=t.dataset.tab; if(t.dataset.tab==="feel"){ S.tf=newTf(); } } else { if(t.dataset.tab==="today"&&S.adultTab==="today"&&S.adultMode==="list"&&aRun.why==="pick"){ aRun.stopped=false; aRun.why=""; } S.adultTab=t.dataset.tab; } save(); render(); window.scrollTo(0,0); return; }
+  if(t.dataset.feel){ if(S.tf.feel===t.dataset.feel) S.tf.step=4; else S.tf=newTf(t.dataset.feel); save(); render(); window.scrollTo(0,0); return; }
   // 型を替えても、1つ目の穴の言葉は持ち越す
   if(t.dataset.tpl){ grabTeen(); const keep=(S.tf.parts[0]||"").trim(); S.tf.free=false; S.tf.tpl=+t.dataset.tpl; S.tf.parts=keep?[keep]:[]; S.tf.q=builtQ(S.tf); save(); render(); const f=document.querySelector(keep?'[data-part="1"]':'[data-part="0"]')||document.querySelector("[data-part]"); if(f) f.focus(); return; }
-  if(t.dataset.start){ const el=$("#tAns"); if(!el||el.value.trim()) return;
-    el.value="まだわからない"; $("#ansNext").disabled=false; $("#ansNext").click(); return; }
+  if(t.dataset.start){ const el=$("#tAns"); if(!el) return;
+    if(!el.value.trim()) el.value=t.dataset.start;
+    $("#ansNext").disabled=false; $("#ansNext").click(); return; }
   if(t.dataset.fin){ grabTeen(); finishTeen(t.dataset.fin); return; }
   if(t.dataset.fin2){ grabTeen(); finishTeen("keep"); return; }
   if(t.dataset.ack){ const r=myReplies().find(x=>x.r.id===t.dataset.ack); if(r) r.r.ack=true; S.acks[t.dataset.ack]=true; save(); render(); return; }
@@ -1747,16 +1887,15 @@ document.addEventListener("click",e=>{
   const s=S.tf;
   if(act==="tnext"){ grabTeen();
     if(s.step===4&&blanksFilled(s)) count("think");
-    if(s.step===4){ if(!blanksFilled(s)){ toast(s.free?"「なんで」のあとを書いてね":"空いているところを、自分の言葉でうめてね"); return; } if(s.q.trim().length>80){ toast("80字までにしてね"); return; }
+    if(s.step===4){ if(!blanksFilled(s)){ toast(s.free?"4字から書けるよ":"空いているところを、自分の言葉でうめてね"); return; } if(s.q.trim().length>80){ toast("80字までにしてね"); return; }
     }
     if(s.step===5 && !s.ans.trim()){ return; }
-    const p=pathOf(s); s.step=p[Math.min(p.length-1,p.indexOf(s.step)+1)]; if(s.step===6&&s.feel==="nande") markDone(s); save(); render(); window.scrollTo(0,0); }
-  if(act==="tback"){ grabTeen(); if(s.step===6&&s.after){ s.after=0; } else { const p=pathOf(s); const i=p.indexOf(s.step); if(i>0) s.step=p[i-1]; else { s.step=1; s.direct=false; } } save(); render(); window.scrollTo(0,0); }
-  if(act==="reafter"){ s.after=0; save(); render(); }
-  if(act==="free"){ grabTeen(); const prev=Object.assign({},s,{free:false}); s.free=true; s.q=blanksFilled(prev)?builtQ(prev):"なんで"; save(); render(); const el=$("#tQ"); if(el){ el.focus(); el.setSelectionRange(el.value.length,el.value.length); } }
+    const p=pathOf(s); s.step=p[Math.min(p.length-1,p.indexOf(s.step)+1)]; if(s.step===6) markDone(s); save(); render(); window.scrollTo(0,0); }
+  if(act==="tback"){ grabTeen(); const path=pathOf(s); s.step=path[path.indexOf(s.step)-1]||1; save(); render(); window.scrollTo(0,0); }
+  if(act==="free"){ if(s.free){ $("#tQ")?.focus(); return; } grabTeen(); const prev=Object.assign({},s,{free:false}); s.free=true; s.q=blanksFilled(prev)?builtQ(prev):"なんで"; save(); render(); const el=$("#tQ"); if(el){ el.focus(); el.setSelectionRange(el.value.length,el.value.length); } }
   if(act==="unstop"){ s.stop=false; s.sending=false; s.free=true; save(); render(); const el=$("#sendQ"); if(el) el.focus(); }
   // やめる・しまわずにおわる: 何か書いてあるときだけ、消える確かめを1回
-  const dropFlow=()=>{ WHAT=""; S.tf=newTf(); S.teenTab="home"; save(); closeSheet(); render(); window.scrollTo(0,0); };
+  const dropFlow=()=>{ S.tf=newTf(); S.teenTab="home"; save(); closeSheet(); render(); window.scrollTo(0,0); };
   const confirmDrop=(title,yes)=>{ openSheet('<p>書いたものは消えるよ。ノートにも残らない。</p><div class="row"><button type="button" class="btn btn-primary" id="dropYes">'+yes+'</button><button type="button" class="btn btn-secondary" id="closeSheet">もどる</button></div>',title);
     $("#dropYes").onclick=dropFlow; $("#closeSheet").onclick=()=>{ closeSheet(); render(); }; };
   if(act==="quit"){ grabTeen(); if(wroteSomething(s)) confirmDrop("やめる","やめる"); else dropFlow(); }
@@ -1787,16 +1926,17 @@ document.addEventListener("click",e=>{
     if(target&&el){
       if(act==="twNext"&&target.dataset.wid) count("next_tap");
       const delta=target.getBoundingClientRect().top-el.getBoundingClientRect().top;
+      if(e.detail===0){ target.tabIndex=-1; target.focus({preventScroll:true}); }
       el.scrollTo({top:el.scrollTop+delta,behavior:RM?"auto":"smooth"});
     }
   }
   if(act==="twMore"){ const sn=[...new Set([...tWatch.seen,...tWatch.ids])], ids=watchPick("",[...sn,...seenNow()]); if(!ids.length){ render(); return; } tWatch.seen=sn; tWatch.ids=ids; tWatch.i=0; tWatch.fresh=true; render(); }
-  if(act==="askFromAdult"){ aRun.end=null; aRun.homeNow=""; S.entry="teen"; S.teenTab="feel"; S.tf=newTf("nande",true); WHAT=""; save(); render(); window.scrollTo(0,0); }
+  if(act==="askFromAdult"){ aRun.end=null; aRun.homeNow=""; S.entry="teen"; S.teenTab="feel"; S.tf=newTf("nande",true); save(); render(); window.scrollTo(0,0); }
   if(act==="tbShuffle"){ tBrowse.pin=null; tBrowse.recent=[...new Set([...tBrowse.recent,...tbShown().map(q=>q.id)])].slice(-30); tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); }
   if(act==="toggleOthers"){ openOthers=!openOthers; if(openOthers){ const q=curQ(); if(q) trk("question",q.id,q.theme,true); } render(); }
   if(act==="toTeen"){ S.entry="teen"; S.teenTab=S.metrics.teenFirst?"home":"feel"; if(S.teenTab==="feel") S.tf=newTf(); save(); render(); window.scrollTo(0,0); }
   if(act==="landgo"){ S.tf.land=false; save(); render(); window.scrollTo(0,0); }
-  if(act==="landother"){ S.tf=newTf(); WHAT=""; save(); render(); window.scrollTo(0,0); }
+  if(act==="landother"){ S.tf=newTf(); save(); render(); window.scrollTo(0,0); }
   if(act==="toAdult"){ S.entry="adult"; S.adultTab="today"; save(); render(); window.scrollTo(0,0); }
   if(act==="staff"){ S.entry="staff"; save(); render(); window.scrollTo(0,0); }
   if(act==="retype"){ S.adultType=null; S.adultFirst=true; save(); render(); }
@@ -1815,14 +1955,13 @@ document.addEventListener("click",e=>{
 document.addEventListener("input",e=>{
   const id=e.target.id, t=S.tf;
   if(id==="ownText") updateCrisisSlot(e.target.value);
-  if(id==="tWhat"){ WHAT=e.target.value; updateCrisisSlot(WHAT); }
   if(e.target.dataset.part!==undefined){ t.parts[+e.target.dataset.part]=e.target.value; t.q=builtQ(t); const ph=((PH[t.feel]||[])[t.tpl]||[])[+e.target.dataset.part]; e.target.style.width=partW(e.target.value,ph)+"em"; updateCrisisSlot(t.q); save(); }
-  // 問いができた1枚の直せる欄。相談先のカードは、問い・答え・「何があった？」のどれかに当たれば出したまま。直しはじめたら、前の「出せない理由」は下げる
-  if(id==="sendQ"){ t.q=e.target.value; t.free=true; updateCrisisSlot(WHAT+" "+t.q+" "+t.ans);
+  // 問いができた1枚の直せる欄。相談先のカードは、問い・答えのどちらかに当たれば出したまま。直しはじめたら、前の「出せない理由」は下げる
+  if(id==="sendQ"){ t.q=e.target.value; t.free=true; updateCrisisSlot(t.q+" "+t.ans);
     // 欄の高さは中身に合わせる（CSS の field-sizing が無いブラウザでは、ここで合わせる）
     if(!(window.CSS&&CSS.supports&&CSS.supports("field-sizing","content"))){ const el=e.target; el.style.height="auto"; el.style.height=(el.scrollHeight+2)+"px"; } if(t.warn){ t.warn=""; const w=$("#sendWarn"); if(w) w.hidden=true; } save(); }
   if(id==="tQ"){ t.q=e.target.value; updateCrisisSlot(t.q); save(); }
-  if(id==="tAns"){ t.ans=e.target.value; const b=$("#ansNext"); if(b) b.disabled=!t.ans.trim(); const unsure=document.querySelector("[data-start]"); if(unsure) unsure.disabled=!!t.ans.trim(); updateCrisisSlot(t.ans); save(); }
+  if(id==="tAns"){ t.ans=e.target.value; const b=$("#ansNext"); if(b) b.disabled=!t.ans.trim(); updateCrisisSlot(t.q+" "+t.ans); save(); }
 });
 // 「知らせを受け取る」（前の画面へ移る）を押した数
 document.addEventListener("click",e=>{ const a=e.target.closest&&e.target.closest('a[href^="classic.html#notify"]'); if(a) count("notify"); },true);

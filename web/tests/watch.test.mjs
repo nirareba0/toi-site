@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { watchOrder, tier, W_N } from "../js/watch.mjs";
+import { watchOrder, tier, W_N, posterWord, isQuiet } from "../js/watch.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const R = (from = "大人") => [{ status: "live", from, text: "返事" }];
@@ -72,4 +72,30 @@ test("画面: 部品を読み、区切りの1枚は見ていない問いが無�
   assert.match(html, /const more=watchLeft\(\)/);
   assert.match(html, /\(more\?'<button[^']*data-act="twMore"/);
   assert.match(fs.readFileSync(path.join(root, "web/sw.js"), "utf8"), /'js\/watch\.mjs'/);
+});
+
+test("C2 の WORRY・QUIET と未分類は全文だけ。軽い語の位置は C2 と一致する", () => {
+  const c2 = fs.readFileSync(path.join(root, "web/look/c2.html"), "utf8");
+  const table = name => JSON.parse(c2.match(new RegExp("const " + name + "=(.*?);"))[1]);
+  const worry = table("WORRY"), quiet = table("QUIET");
+  assert.equal(worry.length, 33);
+  assert.equal(quiet.length, 7);
+  const text = "🌱あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろ";
+  for (const id of [...quiet, ...worry, "unknown0"]) {
+    assert.equal(posterWord({id:id+"-test",text}), "");
+    assert.equal(isQuiet(id+"-test"), quiet.includes(id));
+  }
+  for (const [id,[pos,len]] of Object.entries(table("HOOKS"))) {
+    const expected = worry.includes(id) || quiet.includes(id) ? "" : Array.from(text).slice(pos,pos+len).join("");
+    assert.equal(posterWord({id:id+"-test",text}), expected, id);
+  }
+});
+
+test("軽い語の表にあっても、恋・家・つらい気持ちや範囲外の語は強調しない", () => {
+  const id = "95761265-test";
+  for (const body of ["好きぴ", "恋の話", "家に帰りたくない", "消えたいほどつらい", "あ"]) {
+    assert.equal(posterWord({id, text:body}), "");
+  }
+  assert.equal(posterWord({id,text:"電車のこと",rawFeel:"fuan"}), "");
+  assert.equal(posterWord({id,text:"電車のこと",theme:"恋・好き"}), "");
 });

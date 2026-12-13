@@ -46,19 +46,25 @@ async function walk(question, reply) {
     }
   };
   layout();
+  check(get('#roleSlot [data-role=adult]') && !get('.role-seg'), '入口から応える側にも行ける');
   check(get('.teen-opening strong').textContent === question, '人の返事がある問いを先に');
   check(get('.teen-opening').getBoundingClientRect().bottom < get('.feels').getBoundingClientRect().top, '問いを最初に');
   click('[data-feel=moyamoya]');
-  click('[data-before="3"]');
-  click('[data-act=tnext]');
+  check(get("[data-part]") && !get(".scale") && !get("#tWhat"), "気持ちからそのまま問いへ");
   fill('[data-part="0"]', 'みんなと同じに');
   click('[data-act=tnext]');
   layout();
+  fill('#tAns', '消えたい');
+  check(get('#crisisSlot .crisis') && !get('[data-start]').disabled, '途中の言葉でも相談先と迷ったまま進む道を残す');
   fill('#tAns', '自分の答え');
-  check(get('[data-start]').disabled, '書いた答えを上書きしない');
+  check(!get('[data-start]').disabled && get('[data-start]').getBoundingClientRect().height === get('#ansNext').getBoundingClientRect().height, '入力してもまだわからないを選べる');
+  click('[data-start]');
+  check(get('#sendQ') && get('#app').textContent.includes('自分の答え') && !get('.scale'), '書いた言葉を残し、強さを聞き直さない');
+  click('[data-act=tback]');
+  check(get('#tAns').value === '自分の答え', '途中の答えは消えない');
   fill('#tAns', '');
   click('[data-start]');
-  click('[data-after="3"]');
+  check(get('#sendQ') && get('#app').textContent.includes('まだわからない'), '空欄でも進める');
   // 問いができた1枚: 間の1枚なしで、そのまま投稿できる。問いの文はここで直せて、名前・学校を消す確かめがすぐ下。次の一歩は「投稿する・ノートにしまう」の2つ（同じ大きさ）
   check(get('#sendQ').value.includes('みんなと同じに') && get('#sendNote').textContent.includes('名前・学校'), 'できた問いを、その場で直せる');
   const result = shown(doc.querySelectorAll('.post2 > button'));
@@ -139,12 +145,15 @@ async function walk(question, reply) {
   check(!get('[data-rr]') && !get('[data-act=twMore]'), '読了率・使い切った問いの再表示');
   for (const card of cards()) {
     const forward = shown(card.querySelectorAll('button:not(.wprev):not([data-wend])'));
-    check(forward.length === 2 && forward[0].textContent.includes('この問いを開く') && forward[0].textContent.includes('ここから書く'), '札の行き先は、この問いと次の札');
+    check(forward.length === 2 && forward[0].matches('.w-read') && forward[0].textContent.includes('ここから書く') && (!card.querySelector('.wpeek') || forward[0].textContent.includes('返事を読む')), '札の行き先は、この問いと次の札');
+    check(card.querySelector('.whelp').textContent.includes('0120-0-78310'), '札を開かなくても相談先が読める');
+    check(card.querySelector('.poster.worry .sky') && !card.querySelector('.hook'), '表に無い問いの語は大きくしない');
+    check(!card.classList.contains('arrived'), '動きを止めた環境では札を動かさない');
     const next = card.nextElementSibling;
     if (next.dataset.wid) check(forward[1].textContent.includes(next.querySelector('.wq').textContent), '次の問いの全文を先に');
   }
   click('.wcard[data-wid="q"] .w-read');
-  click('#roleSlot [data-role=teen]');
+  check(!get('#roleSlot button') && lit() === 'みんなの問い', '読んでいるときは下にだけ現在地');
   check(get('.tbq .others').textContent.includes(reply) && get('#ownText') && get('.tbq .t').textContent === question, '1押しで返事と、この問いから書ける欄');
   check(!get('.own-actions').getBoundingClientRect().height, '読むだけなら、書いたあとの選択は出さない');
   fill('#ownText', '自分なら途中で考えが変わるかも');
@@ -211,8 +220,15 @@ async function walk(question, reply) {
   // 届けた問いのようすが、開いてすぐの1画面で分かる（確かめています → 載った！／今は載せません）。みんなの問いも同じ1画面に残る
   const mine = async state => { await fetch('/__mine?state=' + state); await reopen(() => {}); return get('.mine-top'); };
   check(!get('.mine-top'), '届けた問いが無ければ帯を出さない');
+  win.localStorage.setItem('toi.read', '[]');
   let strip = await mine('pending');
   check(strip && strip.textContent.includes('確かめています') && strip.textContent.includes('自分の問い'), '確かめているところ');
+  check(get('.teen-opening strong').textContent.includes('夜になると') && get('.link-why').textContent.includes('ふあん'), '確認中でも、投稿直後と違う人の問いを気持ちでつなぐ');
+  check(!strip.textContent.includes('届いています'), '別の問いの返事を自分宛てとしない');
+  click('#bnav [data-wnav]');
+  check(cards()[0].dataset.wid === 's', '確認中のノートと見る欄の先頭は同じ');
+  click('[data-wend]');
+  strip = get('.mine-top');
   check(strip.getBoundingClientRect().bottom <= get('.teen-opening').getBoundingClientRect().top, '帯は、みんなの問いの上');
   check(get('.teen-opening').getBoundingClientRect().bottom < get('#bnav').getBoundingClientRect().top, '帯があっても、みんなの問いが最初の1画面に入る');
   layout();
@@ -226,6 +242,11 @@ async function walk(question, reply) {
   check(strip.querySelector('details:not([open]) .mine-row') && strip.querySelector(':scope > .crisis')?.getBoundingClientRect().height, '前に届けた問いを開かずに相談先が読める');
   layout();
 
+  for (const step of [2,3]) {
+    await reopen(state => { state.teenTab='feel'; Object.assign(state.tf,{step, feel:'moyamoya', before:3}); }, '[data-part]');
+    check(get('[data-part]') && !get('.scale'), '前の強さ・出来事の途中からも再開');
+  }
+
   // 前の版にあった「手直しの1枚」の途中（sending）で閉じた端末が開いても、問いができた1枚に出る（止まらない・勝手に送らない）
   const old = 'なんで前の版の途中でも開けるんだろう';
   await reopen(state => { state.teenTab = 'feel'; state.tf = { step:6, feel:'nande', direct:true, before:0, tpl:0, parts:[], free:true, q:old, ans:'', after:0, sending:true, stop:false, counted:false }; }, '#sendQ');
@@ -234,6 +255,19 @@ async function walk(question, reply) {
   click('[data-fin=keep]');
   for (let i = 0; i < 100 && !get('.end-reading'); i++) await pause(25);
   check(get('.end-reading .other')?.textContent.includes(reply), '書き終えた所では、過去に読了した人の返事も空の問いより先に');
+  // 複数の返事を読んで別分野へ。言葉は作らず、実際に届いた複数の立場を読む。
+  await fetch('/__list?mode=voices');
+  await reopen(state => {
+    state.teenTab='feel';
+    Object.assign(state.tf,{step:6,feel:'moyamoya',q:old,ans:'まだわからない',free:true});
+  }, '#sendQ');
+  click('[data-fin=keep]');
+  for (let i=0; i<100 && !get('.end-reading'); i++) await pause(25);
+  check(get('.end-reading').textContent.includes(reply) && get('.end-reading').textContent.includes('練習の時間も好き') && !get('.end-reading').textContent.includes('確認中の返事'), '書いたあとに違う立場の承認済みの返事を並べる');
+  click('.end-reading [data-next]');
+  check(get('.tbq .others').children.length===3, '開いた先は全員分');
+  check(get('.tbq .nextq').textContent.includes('学校・勉強'), '次に進む分野が開く前から分かる');
+  layout();
   await fetch('/__list?mode=empty');
   await reopen(() => {}, '#noteSec');
   click('#bnav [data-wnav]');
@@ -291,12 +325,16 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
           ...(extra ? [{id:'n',feel:'tsukare',body:'なんで休みの日も、つかれてるんだろう',answers:[]}] : [])],
         next_mine: { questions:sent, replies:[{id:'held', question_id:'q', status:'held', body:'確認中の返事'}], thanks:[] }, next_experiments_on:[],
       };
+      if (listMode === 'voices') values.next_questions = [
+        {id:'v1', theme_label:'生き方', feel:'moyamoya', body:question, answers:[...answers, {id:'r2',role:'地域の大人',body:'わたしも迷う'}, {id:'r3',role:'スタッフ',body:'練習の時間も好き'}]},
+        {id:'v2', theme_label:'学校・勉強', feel:'moyamoya', body:'なんで学校では好きなことを選べないの？', answers:[]}
+      ];
       if (listMode === 'long') values.next_questions = ['long1','long2'].map(id => ({id, body:'帰り道に見える同じ空なのに、'.repeat(6), answers}));
       return send('application/json', JSON.stringify(values[name] ?? null));
     }
     res.writeHead(404).end();
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => server.listen(Number(process.env.TOI_TEST_PORT||0), '127.0.0.1', resolve));
   t.after(() => server.close());
   const profile = await mkdtemp(path.join(tmpdir(), 'toi-teen-test-'));
   t.after(async () => {
