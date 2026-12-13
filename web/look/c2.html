@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>なんでポスト｜試作 C2 問いのポスター（ショート動画風）</title>
+<meta name="theme-color" content="#244fc7">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<!--
+  試作 C2「問いのポスター」をショート動画風に磨いた版（2026-12-12）。本体（web/index.html）には入っていない。c.html と見比べるための1枚。
+  ・上の1枚 = ホームの一番上に置く入口（ポスターの束）。押すと #look（見る画面）
+  ・見る画面 = 全画面に1問。入った瞬間に1回だけ「再生」: 色が流れ込む → 問いの文が字幕のように頭から出る → 引っかかる1語が大きく決まる（1.5〜2.5 秒）。
+    もう一度見たいときは、その1枚を押す。自動では次へ進まない。くり返さない
+  ・右の縦の列 = 「返事を読む（返事の数）」「ここから書く」。下の字幕帯 = 分野と、問いの全文（1語だけ色を変える。文は途切れない）
+  ・組み方は3段: 大きい1語（好奇心の問い）／悩み（全文を落ち着いた大きさで、語は色だけ）／重い問い（色も付けない・相談先を添える）。どの問いをどの段にするかは人が選んだ
+  ・データは look/public-data.json を読むだけ。外へは通信しない。字体も足さない。問いの文はこのファイルに書かない（語の位置と id だけ）
+  確かめ用: ?seed=数（並びを固定）／?ids=id頭8字,…（1束目の頭に置く）／?t=1〜6（型をそろえる）／?auto=1（語を自動の拾い方だけにする）
+-->
+<style>
+:root{
+  color-scheme:light;
+  --white:#ffffff;--pale:#edf5ff;--ground:#f5f9ff;--blue:#244fc7;--blue-hover:#1b3da3;
+  --body:#203047;--muted:#53647b;--yellow:#ffe680;--apricot:#ffc7af;--apricot-bg:#fff1ea;
+  --border:#d4e3f5;--border-light:#e5effa;
+  --shadow-sm:0 1px 3px rgba(32,48,71,.06);
+  --shadow-paper:0 4px 16px rgba(36,79,199,.08),0 1px 3px rgba(32,48,71,.04);
+  --heading:"Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif;
+  --text:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+  --fs-12:.75rem;--fs-13:.8125rem;--fs-14:.875rem;--fs-15:.9375rem;--fs-16:1rem;--fs-17:1.0625rem;--fs-20:1.25rem;--fs-24:1.5rem;
+  --r-ctl:12px;--r-card:16px;--r-sheet:20px;--r-pill:999px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--body);font-family:var(--text);font-size:15px;line-height:1.7}
+h1,h2,h3{font-family:var(--heading);font-weight:700;margin:0;line-height:1.4}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.head{position:sticky;top:0;z-index:10;background:var(--white);border-bottom:1px solid var(--border);padding:7px 16px}
+.head-in{max-width:520px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.head img{width:38px;height:auto}
+.head h1{font-size:var(--fs-17);white-space:nowrap}
+.tag-proto{font-size:var(--fs-12);font-weight:700;background:var(--yellow);color:var(--body);border-radius:var(--r-pill);padding:2px 10px}
+.wrap{max-width:520px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+.help{font-size:var(--fs-13);color:var(--muted)}
+.notice{font-size:var(--fs-13);color:var(--muted)}
+footer{display:flex;flex-direction:column;gap:8px;font-size:var(--fs-13);color:var(--muted);margin-top:8px}
+.eyebrow{font-size:var(--fs-12);font-weight:700;letter-spacing:.12em;color:var(--blue);font-family:var(--heading)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 20px;border-radius:var(--r-ctl);border:1px solid transparent;font-family:var(--heading);font-weight:700;font-size:var(--fs-15);transition:background-color .15s,transform .1s}
+.btn:active{transform:scale(.98)}
+.btn-secondary{background:var(--white);color:var(--body);border-color:var(--border)}
+@media (hover:hover){.btn-secondary:hover{background:var(--pale);border-color:var(--blue)}}
+.other{font-family:var(--heading);font-size:var(--fs-16);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--pale);border-radius:var(--r-ctl);padding:10px 12px}
+.other b{display:block;font-size:var(--fs-12);color:var(--blue)}
+
+/* ── 大きくする語（どの型でも同じ部品） ── */
+.hk{display:block;font-family:var(--heading);font-weight:700;font-size:var(--hfs,96px);line-height:1.04;color:var(--hk);
+  -webkit-text-stroke:.02em currentColor;text-shadow:.055em .055em 0 var(--sh)}
+.hk .ln{display:block;white-space:nowrap;width:max-content}
+.hk i{display:inline-block;font-style:normal}
+
+/* ── 字幕（問いの全文）。1行ごとの帯。語だけ色を変える。文は一続き ── */
+.cap{margin:0;font-family:var(--heading);font-weight:700;font-size:var(--cfs,20px);line-height:1.7;overflow-wrap:anywhere;line-break:strict;word-break:auto-phrase}
+.cw b{font-weight:inherit;position:relative} /* 字は、となりの帯の影より上に描く */
+.cw.nb{white-space:nowrap} /* 色を変える語は、行をまたがない（短い語だけ） */
+.boxed{padding:0 .3em}
+.boxed .cw{color:var(--ct);background-color:var(--cb);padding:.14em 0;box-shadow:.3em 0 0 var(--cb),-.3em 0 0 var(--cb);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.boxed .ch{color:var(--ch)}
+
+/* ── 入口の1枚（ホームの一番上に置く。高さ 340px） ── */
+.door{position:relative;display:block;height:340px;border-radius:var(--r-sheet);background:var(--pale);border:1px solid var(--border);
+  box-shadow:var(--shadow-paper);overflow:hidden;color:var(--body);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.door .eyebrow{position:absolute;left:14px;top:12px;z-index:4;background:var(--white);border-radius:var(--r-pill);padding:5px 12px;box-shadow:var(--shadow-sm)}
+.door .go{position:absolute;right:12px;bottom:12px;z-index:4;display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:var(--r-pill);
+  background:var(--blue);color:var(--white);font:700 var(--fs-15)/1 var(--heading);box-shadow:0 2px 6px rgba(36,79,199,.3)}
+.door .wait{position:absolute;inset:0;display:grid;place-items:center;font-size:var(--fs-14);color:var(--muted)}
+.dp{position:absolute;left:50%;top:50%;width:206px;height:280px;margin:-140px 0 0 -103px;border-radius:10px;background:var(--bg);color:var(--ink);
+  box-shadow:0 8px 20px rgba(32,48,71,.24);overflow:hidden;transform:translate(var(--x),var(--y)) rotate(var(--r));font-family:var(--heading);font-weight:700}
+.dp-l{--x:-66px;--y:12px;--r:-6deg}
+.dp-r{--x:66px;--y:14px;--r:6deg}
+.dp-f{--x:0px;--y:10px;--r:-2deg;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:30px 14px 44px}
+.dp-f .cap{font-size:20px;line-height:1.62}
+.dp-f img{width:96px;height:auto;align-self:center}
+.dp .vh{position:absolute;top:22px;writing-mode:vertical-rl;font-size:36px;line-height:1;white-space:nowrap;color:var(--hk);text-shadow:.055em .055em 0 var(--sh)}
+.dp .vh.up{text-orientation:upright;letter-spacing:-.04em} /* 大文字だけの短い語（SNS など）は、立てて積む */
+.dp-l .vh{left:12px}
+.dp-r .vh{right:12px}
+.dp-f::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;background:var(--ac);right:-50px;top:-40px;pointer-events:none}
+.dp>*{position:relative;z-index:1}
+.dp .vh{position:absolute}
+
+/* ── 見る画面（全画面。アプリの枠は出さない） ── */
+.look{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;z-index:50;background:var(--body)}
+.look[hidden]{display:none}
+.lk-bar,.lk-scroll{max-width:520px;margin:0 auto} /* 広い画面では、本体と同じ 520px の幅に */
+.lk-bar{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;height:56px;padding:0 10px;display:flex;align-items:center;gap:8px;z-index:60;pointer-events:none}
+.lk-bar>*{pointer-events:auto}
+.lk-close{min-height:44px;min-width:72px;border:0;border-radius:var(--r-pill);background:rgba(255,255,255,.94);font:700 var(--fs-14)/1 var(--heading);color:var(--body);padding:0 14px;box-shadow:0 1px 4px rgba(32,48,71,.22)}
+.lk-name{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);border-radius:var(--r-pill);padding:4px 12px 4px 6px;
+  font:700 var(--fs-12)/1 var(--heading);letter-spacing:.08em;color:var(--blue);box-shadow:0 1px 4px rgba(32,48,71,.22)}
+.lk-name img{width:28px;height:auto}
+.lk-scroll{position:relative;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none}
+.lk-scroll::-webkit-scrollbar{display:none}
+.lk-scroll:focus-visible{outline-offset:-4px}
+
+/* 1枚 = 上の帯の分 / 舞台（大きい語） / 字幕帯と右の列 / つぎへ */
+.ps{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;display:grid;grid-template-rows:56px minmax(0,1fr) auto 44px;
+  padding:env(safe-area-inset-top,0px) 0 calc(20px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--ink);font-family:var(--heading);-webkit-tap-highlight-color:transparent}
+/* 次の1枚が、下から 20px だけ見えている（送れると分かる。自動では動かない） */
+.ps + .ps{margin-top:-20px;border-radius:20px 20px 0 0;box-shadow:0 -6px 18px rgba(32,48,71,.26)}
+.ps-deco{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.ps-deco::before{content:"";position:absolute}
+.ps-deco::after{content:"";position:absolute;inset:0;background:var(--wv);opacity:0} /* 入った瞬間に流れ込む色（動きのあいだだけ） */
+.dc-circle::before{width:330px;height:330px;border-radius:50%;background:var(--ac);right:-120px;top:-70px}
+.dc-low::before{width:300px;height:300px;border-radius:50%;background:var(--ac);left:-110px;bottom:150px}
+.dc-ring::before{width:260px;height:260px;border-radius:50%;border:30px solid var(--ac);left:-120px;bottom:190px}
+.dc-stripe::before{left:-50px;bottom:230px;width:270px;height:140px;background:repeating-linear-gradient(-45deg,var(--ac) 0 10px,transparent 10px 22px);transform:rotate(-8deg)}
+.dc-dots::before{right:-40px;top:90px;width:240px;height:240px;border-radius:50%;background:radial-gradient(var(--ac) 30%,transparent 33%) 0 0/22px 22px}
+.dc-q::before{content:"？";right:-34px;bottom:170px;font:700 330px/1 var(--heading);color:var(--ac);transform:rotate(14deg)}
+.ps-stage{grid-row:2;min-height:0;min-width:0;position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;padding:0 20px}
+.ps-low{grid-row:3;position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px;align-items:end;padding:6px 6px 2px 20px}
+.ps-cap{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-bottom:6px}
+/* 分野の札は切手の形（ふちの丸い切れこみは、地の色の点を4辺に並べて作る） */
+.stamp{flex:none;color:var(--body);font:700 var(--fs-12)/1.2 var(--heading);letter-spacing:.04em;padding:8px 12px;transform:rotate(-3deg);filter:drop-shadow(0 1px 1.5px rgba(32,48,71,.2));
+  --p:radial-gradient(circle,var(--bg) 2.1px,transparent 2.5px);
+  background:var(--p) 0 -3.5px/7px 7px round no-repeat,var(--p) 0 calc(100% + 3.5px)/7px 7px round no-repeat,var(--p) -3.5px 0/7px 7px no-repeat round,var(--p) calc(100% + 3.5px) 0/7px 7px no-repeat round,var(--white)}
+.sig{font:500 var(--fs-12)/1.4 var(--text);overflow-wrap:anywhere}
+.none{font:700 var(--fs-13)/1.4 var(--heading)}
+/* 右の縦の列: 返事を読む（返事の数だけ出す）・ここから書く */
+.rail{display:flex;flex-direction:column;align-items:center;gap:8px}
+.rb{width:76px;min-height:64px;padding:4px 0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--ink);font:700 var(--fs-12)/1.2 var(--heading);-webkit-tap-highlight-color:transparent}
+.rb .tile{width:56px;height:56px;display:grid;place-items:center;align-content:center;gap:2px;color:var(--body);background:var(--white);border-radius:50%;box-shadow:0 3px 0 rgba(32,48,71,.16);transition:transform .1s}
+.rb:active .tile{transform:scale(.95)}
+.rb .tile.st{border-radius:0;box-shadow:none;transform:rotate(4deg);filter:drop-shadow(0 2px 2px rgba(32,48,71,.22));--p:radial-gradient(circle,var(--bg) 2.4px,transparent 2.8px);
+  background:var(--p) 0 -4px/8px 8px round no-repeat,var(--p) 0 calc(100% + 4px)/8px 8px round no-repeat,var(--p) -4px 0/8px 8px no-repeat round,var(--p) calc(100% + 4px) 0/8px 8px no-repeat round,var(--white)}
+.rb:active .tile.st{transform:rotate(4deg) scale(.95)}
+.rb .tl{font:700 var(--fs-12)/1 var(--heading);color:var(--body)}
+.rb .num{font:700 22px/1 var(--heading);color:var(--blue)}
+.rb.sub .tile{width:46px;height:46px}
+.rb.wr.main .tile{background:var(--pw);color:var(--pi)}
+.rb svg{display:block}
+.nx{grid-row:4;position:relative;z-index:1;border:0;background:none;min-height:44px;width:100%;padding:0;font:700 var(--fs-13)/1 var(--heading);letter-spacing:.06em;color:var(--ink);-webkit-tap-highlight-color:transparent}
+
+/* 大きい1語の型（舞台には語だけ。文は下の字幕帯に全文） */
+.t2 .ps-stage{flex-direction:row;justify-content:flex-end;align-items:center;padding-right:9%}
+.t2 .hk{writing-mode:vertical-rl;line-height:1.1}
+.t2 .hk .ln{width:auto;height:max-content}
+.t3 .hk{align-self:flex-start;position:relative;z-index:0;padding:.08em 0 .12em;color:var(--kh);text-shadow:none;transform:rotate(-4deg);transform-origin:40% 50%}
+.t3 .hk::before{content:"";position:absolute;inset:0 -90px;background:var(--kb);z-index:-1}
+.t4 .hk{align-self:center;width:var(--d,240px);height:var(--d,240px);border-radius:50%;background:var(--hk);color:var(--bg);display:grid;place-items:center;
+  font-size:calc(var(--d,240px)*.6);line-height:1;text-shadow:none;transform:rotate(-7deg);box-shadow:0 0 0 5px var(--bg),0 0 0 10px var(--hk),8px 10px 0 10px var(--sh)}
+.t4 .hk .ln{width:auto}
+.t5 .hk{line-height:1}
+.t5 .hk::before,.t5 .hk::after{content:attr(data-t);display:block;white-space:nowrap;color:transparent;-webkit-text-stroke:2px var(--hk);text-shadow:none;opacity:.5}
+.t5 .hk::before{transform:translateX(-.3em)}
+.t5 .hk::after{transform:translateX(.3em)}
+.t6 .ps-stage{grid-row:1 / 3;justify-content:flex-end;background:var(--kb);color:var(--kt);padding:calc(72px + env(safe-area-inset-top,0px)) 20px 54px;margin-top:calc(-1*env(safe-area-inset-top,0px));
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 34px),0 100%)}
+.t6 .hk{color:var(--kh);text-shadow:.055em .055em 0 var(--ks)}
+
+/* 悩みの問い: 語を巨大にしない。全文を落ち着いた大きさで、語は色だけ */
+.v-worry .cap,.v-calm .cap{font-size:var(--cfs,24px);line-height:1.62;text-wrap:pretty}
+.v-worry .ch{color:var(--hk);background:linear-gradient(var(--mk),var(--mk)) 0 90%/100% .34em no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+/* 重い問い: 色も付けない。相談先の1行を添える */
+.v-calm .soft{margin-top:18px;font:500 var(--fs-13)/1.7 var(--text);color:var(--muted)}
+
+/* 区切りの1枚 */
+.ps-end{display:flex;flex-direction:column;justify-content:center;gap:16px;padding:72px 28px calc(28px + env(safe-area-inset-bottom,0px));background:var(--ground);color:var(--body);text-align:center}
+.ps-end img{width:88px;height:auto;align-self:center}
+.ps-end h2{font-size:var(--fs-24)}
+.ps-end .wact{display:flex;flex-direction:column;gap:10px}
+.ps-end .wact .btn{width:100%;min-height:52px}
+.ps-end .soft{font-size:var(--fs-13);color:var(--muted);font-family:var(--text)}
+
+/* 返事のシート（下から半分の高さ。返事は、押せばすぐ全部。上に同じ1枚が見えている） */
+.shade{position:fixed;inset:0;z-index:80;background:rgba(32,48,71,.32);display:flex;align-items:flex-end;justify-content:center}
+.shade[hidden]{display:none}
+.sheet{width:100%;max-width:520px;height:50%;min-height:min(340px,calc(100% - 64px));background:var(--white);border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -8px 30px rgba(32,48,71,.3)}
+.sheet:focus{outline:none}
+.sh-top{flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px 2px 20px;border-bottom:1px solid var(--border-light)}
+.sh-top::before{content:"";position:absolute;left:50%;top:7px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--border)}
+.sh-top h2{font-size:var(--fs-15)}
+.sh-x{min-height:44px;min-width:72px;border:0;background:none;border-radius:var(--r-ctl);font:700 var(--fs-14)/1 var(--heading);color:var(--blue)}
+.sh-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 20px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+.sh-q{font:700 20px/1.5 var(--heading);overflow-wrap:anywhere;line-break:strict}
+.sh-scroll .sig{color:var(--muted);margin-top:-6px}
+.sh-scroll .btn{width:100%;min-height:48px}
+.sh-scroll .soft{font-size:var(--fs-13);color:var(--muted);margin-top:4px}
+
+/* ── 再生: その1枚に入ったとき、1回だけ（1.5〜2.5 秒）。色が流れ込む → 字幕が頭から出る → 語が決まる。止まったあとは静止画 ── */
+@keyframes k-wave{from{clip-path:circle(0 at 50% 100%);opacity:1}55%{opacity:.85}to{clip-path:circle(150% at 50% 100%);opacity:0}}
+@keyframes k-deco{from{opacity:0;scale:.35}}
+@keyframes k-cap{from{color:transparent;background-color:transparent;box-shadow:.3em 0 0 transparent,-.3em 0 0 transparent}}
+@keyframes k-in{from{opacity:0}}
+@keyframes k-ink{from{color:var(--ink);background-size:0 .34em}}
+@keyframes k-slam{from{opacity:0;scale:1.7;rotate:-4deg}55%{opacity:1;scale:.95;rotate:0deg}}
+@keyframes k-pop{from{opacity:0;translate:var(--x,0) var(--y,-.6em);rotate:var(--r,0deg);scale:.55}55%{opacity:1}}
+@keyframes k-band{from{scale:0 1}}
+@keyframes k-press{from{opacity:0;rotate:-19deg;scale:1.7}}
+@keyframes k-wipe{from{clip-path:polygon(0 0,100% 0,100% 0,0 0)}}
+@keyframes k-fan{from{opacity:0;transform:translate(0,36px) rotate(0deg) scale(.92)}to{opacity:1;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+@keyframes k-up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.anim .ps:not(.on) .ps-deco::before{opacity:0}
+.anim .ps.on .ps-deco::before{animation:k-deco .5s cubic-bezier(.2,1.1,.3,1) backwards}
+.anim .ps.on .ps-deco::after{animation:k-wave .7s ease-out backwards}
+/* 字幕: かたまりごとに、頭から */
+.anim .v-loud:not(.on) .cap .cw{color:transparent;background-color:transparent;box-shadow:none}
+.anim .v-loud.on .cap .cw{animation:k-cap .2s ease-out calc(300ms + var(--i,0)*var(--cs,100ms)) backwards}
+.anim .v-worry:not(.on) .cap .cw{opacity:0}
+.anim .v-worry.on .cap .cw{animation:k-in .22s ease-out calc(300ms + var(--i,0)*var(--cs,100ms)) backwards}
+.anim .v-worry.on .cap .ch{animation:k-in .22s ease-out calc(300ms + var(--i,0)*var(--cs,100ms)) backwards,k-ink .45s ease-out var(--hs,1200ms) backwards}
+.anim .v-calm:not(.on) .cap,.anim .v-calm:not(.on) .soft{opacity:0}
+.anim .v-calm.on .cap{animation:k-in .7s ease-out .2s backwards}
+.anim .v-calm.on .soft{animation:k-in .5s ease-out 1.1s backwards}
+/* 大きい語: 字幕のあとに決まる */
+.anim .v-loud:not(.on) .hk{opacity:0}
+.anim .v-loud.on .hk{animation:k-slam .42s cubic-bezier(.2,1.2,.3,1) var(--hs,1200ms) backwards}
+.anim .t2.on .hk,.anim .t3.on .hk{animation:none}
+.anim .t2.on .hk i{animation:k-pop .36s cubic-bezier(.2,1.25,.35,1) calc(var(--hs,1200ms) + var(--i,0)*var(--st,50ms)) backwards}
+.anim .t3.on .hk::before{animation:k-band .26s ease-out var(--hs,1200ms) backwards;transform-origin:0 50%}
+.anim .t3.on .hk i{animation:k-pop .36s cubic-bezier(.2,1.25,.35,1) calc(var(--hs,1200ms) + 140ms + var(--i,0)*var(--st,50ms)) backwards}
+.anim .t4.on .hk{animation:k-press .42s cubic-bezier(.2,1.35,.3,1) var(--hs,1200ms) backwards}
+.anim .t5.on .hk::before,.anim .t5.on .hk::after{animation:k-in .3s ease-out calc(var(--hs,1200ms) + 330ms) backwards}
+.anim .t6:not(.on) .ps-stage{clip-path:polygon(0 0,100% 0,100% 0,0 0)}
+.anim .t6.on .ps-stage{animation:k-wipe .4s ease-out backwards}
+.anim .door .dp{animation:k-fan .5s cubic-bezier(.2,1.1,.3,1) both}
+.anim .door .dp-r{animation-delay:.08s}
+.anim .door .dp-f{animation-delay:.16s}
+.anim .door .dp-f .hk{animation:k-slam .42s cubic-bezier(.2,1.2,.3,1) .62s backwards}
+.anim .sheet{animation:k-up .22s ease-out both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-height:600px){.ps{grid-template-rows:52px minmax(0,1fr) auto 44px}.ps-cap{gap:6px}.rail{gap:4px}}
+</style>
+</head>
+<body>
+<header class="head" id="head"><div class="head-in"><img src="../assets/mark-kamo.png" alt=""><h1>なんでポスト</h1><span class="tag-proto">試作 C2</span></div></header>
+
+<main class="wrap" id="home">
+  <!-- 入口の1枚: ポスターの束。押すと見る画面へ -->
+  <a class="door" id="door" href="#look" aria-label="みんなの「なんで？」をただ見る">
+    <span class="eyebrow">みんなの「なんで？」</span>
+    <span class="wait" id="doorWait">問いを読みこんでいます…</span>
+    <span class="go" aria-hidden="true">ただ見る</span>
+  </a>
+  <p class="help">試作 C2「問いのポスター」をショート動画風に。上の1枚を、ホームの一番上に置く想定。押すと、全画面に1問の見る画面へ。</p>
+  <footer>
+    <p class="notice">問いと返事は、決まりと AI が確かめてから載ります。気になるものは運営が読みます。</p>
+    <p>つらいとき: あなたのいばしょ（チャット・24時間）／24時間子供SOSダイヤル 0120-0-78310</p>
+  </footer>
+</main>
+
+<!-- 見る画面 -->
+<div class="look" id="look" hidden>
+  <div class="lk-bar">
+    <button type="button" class="lk-close" id="lkClose">とじる</button>
+    <span class="lk-name"><img src="../assets/mark-kamo.png" alt="">みんなの「なんで？」</span>
+  </div>
+  <div class="lk-scroll" id="lkScroll" tabindex="0" role="region" aria-label="みんなの「なんで？」。1画面に1問。上へ送ると次の問い"></div>
+</div>
+
+<!-- 返事のシート／ここから書く -->
+<div class="shade" id="shade" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT" tabindex="-1">
+    <div class="sh-top"><h2 id="shT"></h2><button type="button" class="sh-x" id="shClose">とじる</button></div>
+    <div class="sh-scroll" id="shBody"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+// 語（本文は持たない）: id の頭8字 → [何文字目から, 何文字]。人が選んだ。表に無い問いは、下の autoHook が拾い、静かな側（悩みの組み方）で出す
+const HOOKS={"32222949":[0,3],"37483554":[23,3],"41624909":[0,4],"95761265":[0,2],"7c7a1965":[0,2],"2cf354ce":[0,2],"add7bd19":[0,2],"33c90349":[3,6],"4eb9b6d0":[6,4],"c220a5ae":[0,2],"810661a2":[0,5],"a0508512":[0,2],"389910de":[10,2],"2d268f27":[4,4],"e7be11ca":[15,4],"97902f6d":[4,1],"91f7e6af":[2,6],"8d74e72b":[4,3],"23e0c3bf":[18,3],"7c446777":[0,5],"ea54f012":[6,6],"5b37c491":[0,4],"4fcb2f65":[7,3],"0f69424e":[15,2],"f5ab0c33":[2,3],"97ec51e5":[0,4],"3f58dce1":[3,5],"a8b94ffc":[0,2],"4adaae05":[0,7],"5dbdf495":[3,1],"c5ca0c51":[0,1],"23c8c393":[0,1],"593d4f5c":[7,2],"ccb8bb46":[0,2],"cac8ddb5":[0,2],"f26626f2":[0,1],"72f62653":[0,2],"d175d7a9":[3,4],"bcd27413":[36,4],"0c82ca73":[38,4],"1c6a15a6":[10,2],"b8b7d017":[2,4],"d0673535":[0,4],"dcbf6080":[2,2],"d1b366ca":[13,6],"42d07364":[0,5],"dcd3ac86":[5,1],"140a3c00":[0,3],"6cadbef0":[0,4],"1e6a0319":[6,4],"cb2070bf":[0,2],"ec1cf0b6":[0,5],"290be538":[7,2],"91c11985":[2,5],"e581df82":[0,5],"02e16d94":[4,4],"6b7de515":[6,4],"2545a8be":[5,1],"8e5a8731":[0,4],"d14efd16":[1,3],"030e6f7f":[3,4],"bc4e1ac3":[10,4],"772126ce":[13,2],"e783eae2":[6,6],"02e61c64":[1,4],"7c3bee4c":[9,1],"65ec2778":[11,1],"3ea84435":[0,2],"0be95ed7":[0,4],"5bf7ff6e":[4,3],"e8d14d91":[6,2],"c1c7dc82":[3,2],"7448af0d":[1,2],"f71adfdd":[13,3],"1553c7f0":[1,5],"3377fe33":[0,1],"5adcbf72":[3,9],"9b72905c":[0,5],"41a9a94e":[3,2],"694fc358":[4,2],"1307aa57":[4,4],"47d1253c":[7,3],"2c5265d4":[0,5],"0db4b36d":[0,2],"a282e9be":[0,4],"84880fdf":[0,3],"221cb295":[3,3],"609db96c":[3,4],"f3097588":[5,4],"11a3e1dc":[0,2],"10b21013":[0,3],"8af34dca":[5,4],"5caad546":[3,3],"ccf43050":[3,1],"4012c802":[0,2],"14f26cc0":[8,2],"57c2861a":[0,4],"f33a81a7":[3,1],"b2007030":[6,3],"8b099fae":[0,4],"0344c3cb":[0,4],"2c604932":[12,4],"822f947a":[3,5],"327f4578":[3,2],"598c90f1":[3,1],"316855fc":[3,2]};
+// 重い問い（静かに組む・色も付けない・相談先の1行を添える）。人が印を付けた
+const QUIET=["21e71123","a8b93fcf","72c84db5","f812c007","3a4ab1d1","4a8e5a16","0159451f"];
+// 悩みの問い（語を巨大にしない。全文を落ち着いた大きさで、語は色だけ）。人が選んだ。迷うものは、こちらに入れた
+const WORRY=["4eb9b6d0","810661a2","a0508512","37483554","e7be11ca","91f7e6af","23e0c3bf","7c446777","ea54f012","5b37c491","4fcb2f65","f5ab0c33","4adaae05","5dbdf495","cac8ddb5","d175d7a9","bcd27413","0c82ca73","32222949","b8b7d017","dcbf6080","d1b366ca","42d07364","dcd3ac86","cb2070bf","91c11985","6b7de515","41624909","2545a8be","c1c7dc82","609db96c","822f947a","327f4578"];
+const SOFT="つらいとき: あなたのいばしょ（チャット・24時間）／24時間子供SOSダイヤル 0120-0-78310";
+const N=7; // 1束の枚数。7枚で区切りの1枚（本体の見る欄と同じ）
+const MARK="../assets/mark-kamo.png";
+const PEN='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M4 20l1.2-4.6L16.4 4.2a1.7 1.7 0 0 1 2.4 0l1 1a1.7 1.7 0 0 1 0 2.4L8.6 18.8 4 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14.6 6l3.4 3.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+
+const $=s=>document.querySelector(s);
+function el(tag,cls,txt){ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
+const P=new URLSearchParams(location.search);
+const RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+if(!RM) document.documentElement.classList.add("anim");
+const SEED=P.has("seed")?(parseInt(P.get("seed"),10)||1):(Date.now()%2147483647);
+const FORCE=parseInt(P.get("t")||"",10)||0, AUTO=P.get("auto")==="1";
+const PIN=(P.get("ids")||"").split(",").map(s=>s.trim()).filter(Boolean); let pinned=false;
+function rng(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const rnd=rng(Math.imul(SEED,0x9E3779B1)); for(let i=0;i<4;i++) rnd(); // 小さい種どうしが似た並びにならないように混ぜる
+
+// 色: 本体の色（--blue・--yellow・--apricot と、気持ちの6色）だけを、分野ごとに組む。cb/ct/ch は字幕の帯・字・語の色
+const INK="#203047", BLUE="#244fc7", WH="#ffffff", DEEP="#17337f", YEL="#ffe680";
+const rgba=(hex,a)=>{ const n=parseInt(hex.slice(1),16); return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")"; };
+const light=(bg,sh)=>({bg,ink:INK,hk:BLUE,sh:sh||WH,ac:bg===WH?"rgba(36,79,199,.07)":"rgba(255,255,255,.5)",kb:INK,kt:WH,kh:bg===WH?YEL:bg,ks:BLUE,
+  cb:INK,ct:WH,ch:bg===WH?YEL:bg,wv:bg===WH?"rgba(36,79,199,.12)":"rgba(255,255,255,.62)",mk:bg===WH?YEL:"rgba(255,255,255,.75)",pw:BLUE,pi:WH,dark:false});
+const dark=(bg,hk)=>({bg,ink:WH,hk,sh:bg===BLUE?DEEP:BLUE,ac:"rgba(255,255,255,.08)",kb:hk,kt:INK,kh:bg,ks:"rgba(255,255,255,.55)",
+  cb:WH,ct:INK,ch:BLUE,wv:rgba(hk,.32),mk:"rgba(255,255,255,.16)",pw:YEL,pi:INK,dark:true});
+const PAL={
+  gakko:[light("#ffdb63"),dark(BLUE,"#ffdb63")],
+  ikikata:[light("#a3c1f6"),dark(INK,"#a3c1f6"),dark(BLUE,YEL)],
+  nichijo:[light("#c9c2f0"),dark(INK,"#c9c2f0"),light("#efdcb3")],
+  koi:[light("#ffa184"),light("#ffc7af"),dark(INK,"#ffa184")],
+  ningen:[light("#a9e0d8"),dark(INK,"#a9e0d8")],
+  miacis:[light("#efdcb3")],
+  none:[light(WH,YEL),light(YEL)]
+};
+const CALM={bg:"#edf5ff",ink:INK,hk:INK,sh:WH,ac:"rgba(255,255,255,.7)",kb:INK,kt:WH,kh:"#edf5ff",ks:"transparent",cb:INK,ct:WH,ch:WH,wv:"rgba(255,255,255,.85)",mk:"transparent",pw:BLUE,pi:WH,dark:false};
+const DECO={1:["dc-circle","dc-low","dc-dots","dc-q","dc-ring"],2:["dc-low","dc-ring","dc-stripe","dc-q"],3:["dc-dots","dc-stripe","dc-ring","dc-circle"],4:["dc-stripe","dc-dots","dc-q"],5:["dc-stripe","dc-low","dc-circle"],6:["dc-q","dc-dots","dc-ring"],7:["dc-circle"],8:["dc-circle","dc-low","dc-ring"]}; // 静かな1枚は、文に重ならない飾りだけ
+const PKEYS=["bg","ink","hk","sh","ac","kb","kt","kh","ks","cb","ct","ch","wv","mk","pw","pi"];
+function setPal(node,p){ PKEYS.forEach(k=>node.style.setProperty("--"+k,p[k])); }
+
+// ── 語を拾う（表に無い問い用の既定）。ブラウザに入っている語の区切り（Intl.Segmenter）だけを使う ──
+const SEG=(typeof Intl!=="undefined"&&Intl.Segmenter)?new Intl.Segmenter("ja",{granularity:"word"}):null;
+const KATA=/^[ァ-ヶー]+$/, KANJI=/[一-龠々]/, ALLKANJI=/^[一-龠々]+$/, HIRA=/^[ぁ-んー]+$/, LAT=/^[A-Za-z]+$/;
+const STOP=new Set("なんで なぜ どうして どう どういう どうすれば どっち どちら いつ だれ 誰 何 なに 人 ひと こと もの とき 時 みんな 私 自分 方 事 今 いま 何で 本当 必要 違い 思い 場合 感じ 意味 的 それ これ どれ ここ ため よう たち 一 日 なかなか いつも たくさん もっと すごい 色んな 絶対 みたい".split(" "));
+function words(body){ if(!SEG) return []; const raw=[]; let pos=0;
+  for(const s of SEG.segment(body)){ const l=Array.from(s.segment).length; if(s.isWordLike) raw.push({t:s.segment,s:pos,l}); pos+=l; }
+  const out=[]; raw.forEach(w=>{ const p=out[out.length-1]; // となり合う漢字どうし・カタカナどうしは1語にする
+    if(p&&p.s+p.l===w.s&&((KATA.test(p.t)&&KATA.test(w.t))||(ALLKANJI.test(p.t)&&ALLKANJI.test(w.t)))&&p.l+w.l<=7){ p.t+=w.t; p.l+=w.l; } else out.push({t:w.t,s:w.s,l:w.l}); });
+  return out; }
+function autoHook(q,df){
+  const m=q.body.match(/[「『“]([^」』”]{1,10})[」』”]/); // かぎの中は、そのまま1語
+  if(m) return [Array.from(q.body.slice(0,m.index)).length+1,Array.from(m[1]).length];
+  let best=null,bs=1;
+  q.w.forEach(w=>{ if(STOP.has(w.t)) return;
+    let s=KATA.test(w.t)?(w.l>=2?4:0):KANJI.test(w.t)?3:LAT.test(w.t)?(w.l>=2?3:0):HIRA.test(w.t)?(w.l>=3?.5:-3):0;
+    if(/[ぁ-ん]$/.test(w.t)&&(KANJI.test(w.t)||/[いくるうたてにな]$/.test(w.t))) s-=1.5; // 動きや様子の語より、名前の語を先に
+    s+=Math.min(w.l,5)*0.6-Math.log(df[w.t]||1)*0.8; // 長めの語・ほかの問いにあまり出ない語を先に
+    if(s>bs){ bs=s; best=w; } });
+  return best?[best.s,best.l]:null; }
+// 字幕の区切り（文節に近いかたまり）。出る順を作るだけで、字は変えない
+const PUNCT="、。？！?!…．.，,", OPENS="「『“（(", CLOSES="」』”）)";
+function chunksOf(str){ const out=[]; if(!str) return out; const cps=Array.from(str);
+  if(!SEG){ for(let i=0;i<cps.length;i+=4) out.push(cps.slice(i,i+4).join("")); return out; }
+  let cur="";
+  for(const s of SEG.segment(str)){ const t=s.segment, c0=Array.from(t)[0], last=cur?Array.from(cur).pop():"";
+    const head=/[一-龠々ァ-ヶA-Za-z0-9０-９]/.test(c0)||OPENS.indexOf(c0)>=0;
+    const afterStop=last&&PUNCT.indexOf(last)>=0&&PUNCT.indexOf(c0)<0&&CLOSES.indexOf(c0)<0;
+    const long=Array.from(cur).length>=7&&s.isWordLike&&Array.from(t).length>=2;
+    if(cur&&OPENS.indexOf(last)<0&&PUNCT.indexOf(c0)<0&&CLOSES.indexOf(c0)<0&&(head||afterStop||long)){ out.push(cur); cur=t; } else cur+=t; }
+  if(cur) out.push(cur); return out; }
+
+// ── データ ──
+let order=[], cur=[], built=false; const seen=new Set();
+function prep(d){
+  const by={};
+  (d.answers||[]).forEach(a=>{ if(!a||a.ai_assisted) return; (by[a.question_id]=by[a.question_id]||[]).push(a); }); // 人の返事だけ。AI と書いた返事は出さない
+  Object.values(by).forEach(l=>l.sort((x,y)=>String(x.created_at).localeCompare(String(y.created_at))));
+  const qs=(d.questions||[]).filter(q=>q&&q.id&&q.body).map(q=>{ const body=String(q.body), cps=Array.from(body), k=String(q.id).slice(0,8);
+    // 段: 重い問い → calm／悩み・表に無い問い → worry（静かな側）／それ以外 → loud
+    const v=QUIET.indexOf(k)>=0?"calm":(WORRY.indexOf(k)>=0||!HOOKS[k])?"worry":"loud";
+    return {id:q.id,k,body,cps,L:cps.length,theme:PAL[q.theme_id]?q.theme_id:"none",label:q.theme_label||"",credit:q.credit||"",replies:by[q.id]||[],v,w:words(body)}; });
+  const df={}; qs.forEach(q=>new Set(q.w.map(w=>w.t)).forEach(t=>{ df[t]=(df[t]||0)+1; }));
+  qs.forEach(q=>{ if(q.v==="calm") return;
+    let h=AUTO?null:HOOKS[q.k]; if(!h||h[0]+h[1]>q.L) h=autoHook(q,df); if(!h){ if(q.v==="loud") q.v="worry"; return; }
+    let s=h[0], e=h[0]+h[1];
+    while(s>0&&OPENS.indexOf(q.cps[s-1])>=0) s--;       // かぎは、語にくっつける
+    while(e<q.L&&CLOSES.indexOf(q.cps[e])>=0) e++;
+    q.pre=q.cps.slice(0,s).join(""); q.hkc=q.cps.slice(s,e); q.hook=q.hkc.join(""); q.post=q.cps.slice(e).join(""); q.n=q.hkc.length; });
+  return qs; }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+// 1束（7枚まで）を選ぶ。この訪問で見た問いは並べない。返事のある問いが先。
+// 大きい1語と静かな1枚を交互に（1枚目は大きい1語）。静かな1枚が多く残っているときだけ、2枚続けてよい（1束に1回・最初の束ではしない＝開いてすぐの7枚は大きい1語を4枚に保つ）。重い問いは1束に1枚まで・4枚目から・前後は大きい1語
+function pickBundle(){
+  const pool=order.filter(q=>!seen.has(q.id)); if(!pool.length) return [];
+  const rank=q=>q.replies.length?0:1, loud=q=>q.v==="loud";
+  const plain=q=>loud(q)&&q.n>=2&&q.L<=24&&!/[A-Za-z0-9“”]/.test(q.hook); // 1枚目は入口の束の手前の1枚にもなる: 語が短く（大きく出る）、文も短い問いを先に
+  const out=[];
+  if(PIN.length&&!pinned){ pinned=true; PIN.forEach(k=>{ const q=pool.find(x=>x.k===k); if(q&&out.length<N){ out.push(q); pool.splice(pool.indexOf(q),1); } }); } // 確かめ用
+  let prev=out.length?out[out.length-1]:null, calm=out.some(q=>q.v==="calm"), dbl=false, lastLoud=out.filter(loud).pop()||null;
+  while(out.length<N&&pool.length){
+    const r0=rank(pool[0]), win=pool.filter(q=>rank(q)===r0), i=out.length, nL=win.filter(loud).length, nQ=win.length-nL;
+    const th=q=>!prev||q.theme!==prev.theme, seal=q=>!(lastLoud&&lastLoud.n===1&&q.n===1); // となりは分野を変える。丸い判（1文字の語）は続けない
+    const quietOK=q=>q.v==="worry"||(q.v==="calm"&&!calm&&i>=3&&i<N-1&&prev&&prev.v==="loud"); // 重い問いは束の最後にも置かない（次が区切りの1枚になるので）
+    let want="L";
+    if(i>0&&prev.v==="loud") want=nQ?"Q":"L";
+    else if(i>0&&prev.v==="worry"&&!dbl&&seen.size>0&&nQ>nL&&!(i>=2&&out[i-2].v!=="loud")) want="Q2";
+    const tests=i===0?[q=>plain(q)&&q.n<=3,q=>plain(q)&&q.n<=4,loud]:want==="L"?[q=>loud(q)&&th(q)&&seal(q),q=>loud(q)&&th(q),loud]:want==="Q"?[q=>quietOK(q)&&th(q),quietOK]:[q=>q.v==="worry"&&th(q),q=>q.v==="worry"];
+    let c=null; for(const f of tests){ c=win.find(f); if(c) break; }
+    if(!c) c=win.find(loud)||win.find(q=>q.v==="worry")||pool.find(loud)||win[0]; // 重い問いしか残っていないときは、返事のまだ無い大きい1語を先に入れて、重い問いを4枚目以降に回す
+    if(want==="Q2"&&c.v==="worry") dbl=true;
+    out.push(c); pool.splice(pool.indexOf(c),1); if(c.v==="calm") calm=true; if(loud(c)) lastLoud=c; prev=c; }
+  return out; }
+const WT={1:1.2,2:1.7,3:1.5,5:1.2,6:1.6}; // 型の出やすさ
+function tplOf(q,first,prev,prev2){
+  if(q.v==="calm") return 7; if(q.v==="worry") return 8;
+  let c;
+  if(q.n===1) c=[4];
+  else { c=[1];
+    if(!/[A-Za-z0-9“”]/.test(q.hook)&&q.n<=7) c.push(2);
+    if(q.n<=6) c.push(3);
+    if(q.n<=5) c.push(5);
+    if(q.n<=8) c.push(6); }
+  if(FORCE&&c.indexOf(FORCE)>=0) return FORCE;
+  if(first&&!FORCE) return c[0];
+  let u=c.filter(t=>t!==prev&&t!==prev2); if(!u.length) u=c.filter(t=>t!==prev); if(!u.length) u=c; // となり・その前と同じ型をなるべく避ける
+  let r=rnd()*u.reduce((a,t)=>a+WT[t],0); for(const t of u){ r-=WT[t]; if(r<=0) return t; } return u[u.length-1]; }
+function dress(b){ let pt=-1, pt2=-1, pb=""; const usedBg=[]; // 地の色は、その束でまだ使っていない色を先に（無ければ、となりと違う色）
+  return b.map((q,i)=>{ const t=tplOf(q,i===0,pt,pt2); let pal;
+    if(q.v==="calm") pal=CALM; else { const ps=PAL[q.theme], c0=ps.filter(p=>usedBg.indexOf(p.bg)<0), c=ps.filter(p=>p.bg!==pb), u=c0.length?c0:c.length?c:ps; pal=u[Math.floor(rnd()*u.length)]; }
+    const ds=DECO[t]||DECO[1]; if(t<7){ pt2=pt; pt=t; } pb=pal.bg; usedBg.push(pal.bg); return {q,t,pal,deco:ds[Math.floor(rnd()*ds.length)]}; }); }
+
+// ── 1枚を組む ──
+// 長い語は2行に。切る所は、語の区切り（あれば）のうち真ん中に近く、ひらがなの前でない所
+const NARROW="「」『』“”（）()・";
+function splitRows(ch){ const n=ch.length, units=ch.reduce((a,c)=>a+(NARROW.indexOf(c)>=0?.5:1),0);
+  if(units<=5.5||/[A-Za-z0-9]/.test(ch.join(""))) return [ch];
+  const dot=ch.indexOf("・"); if(dot>0&&dot<n-1) return [ch.slice(0,dot+1),ch.slice(dot+1)];
+  const cand=[]; if(SEG){ let p=0; for(const s of SEG.segment(ch.join(""))){ if(p>0) cand.push(p); p+=Array.from(s.segment).length; } }
+  if(!cand.length) for(let i=1;i<n;i++) cand.push(i);
+  let best=-1, bs=1e9;
+  cand.forEach(p=>{ if(p<=0||p>=n||"ーっゃゅょッャュョんン」』”）)、。？！".indexOf(ch[p])>=0||"「『“（(".indexOf(ch[p-1])>=0) return;
+    const sc=Math.abs(p-n/2)+(/[ぁ-ん]/.test(ch[p])?1.5:0)-("はがをにでともの".indexOf(ch[p-1])>=0?1:0); if(sc<bs){ bs=sc; best=p; } });
+  if(best<0) best=Math.ceil(n/2);
+  return [ch.slice(0,best),ch.slice(best)]; }
+function hookNode(q,t){ const hk=el("span","hk"); hk.dataset.t=q.hook; let i=0;
+  ((t===1||t===6)?splitRows(q.hkc):[q.hkc]).forEach(row=>{ const ln=el("span","ln");
+    row.forEach(c=>{ const s=el("i",null,c); s.style.setProperty("--i",i++);
+      s.style.setProperty("--x",((rnd()-.5)*.9).toFixed(2)+"em"); s.style.setProperty("--y",(t===2?-(.4+rnd()*.6):(.4+rnd()*.6)).toFixed(2)+"em"); s.style.setProperty("--r",Math.round((rnd()-.5)*36)+"deg");
+      ln.appendChild(s); });
+    hk.appendChild(ln); });
+  return hk; }
+// 字幕（問いの全文）。かたまりごとの span に分けるだけで、つないだ字は元の1文と同じ。語のかたまりに .ch
+function capNode(q,boxed){ const h=el("h2","cap"+(boxed?" boxed":"")); h.setAttribute("aria-label",q.body); let i=0; // 読み上げは、元の1文のまま
+  const add=(txt,isHook)=>{ const s=el("span","cw"+(isHook?" ch"+(q.n<=8?" nb":""):"")); s.style.setProperty("--i",i++); s.setAttribute("aria-hidden","true"); s.appendChild(el("b",null,txt)); h.appendChild(s); };
+  if(q.v==="calm"||!q.hook) chunksOf(q.body).forEach(c=>add(c,false));
+  else { chunksOf(q.pre).forEach(c=>add(c,false)); add(q.hook,true); chunksOf(q.post).forEach(c=>add(c,false)); }
+  h.dataset.n=i; return h; }
+function railBtn(kind,n,main){ const b=el("button","rb "+(kind==="read"?"rd main":"wr "+(main?"main":"sub"))); b.type="button"; b.dataset.act=kind;
+  const tile=el("span","tile"+(kind==="read"?" st":""));
+  if(kind==="read"){ tile.appendChild(el("span","tl","返事")); tile.appendChild(el("span","num",String(n))); b.setAttribute("aria-label","返事を読む（返事 "+n+"）"); b.appendChild(tile); b.appendChild(el("span","lb","返事を読む")); }
+  else { tile.innerHTML=PEN; b.appendChild(tile); b.appendChild(el("span","lb","ここから書く")); }
+  return b; }
+function poster(it,i){ const q=it.q, t=it.t, v=q.v, s=el("section","ps v-"+v+" t"+t+(it.pal.dark?" dk":""));
+  s.dataset.t=t; s.dataset.v=v; s.dataset.id=q.k; s.dataset.n=q.n||0; s.dataset.len=q.L; s.setAttribute("aria-label",(i+1)+"つめの問い"); setPal(s,it.pal);
+  const deco=el("div","ps-deco "+it.deco); deco.setAttribute("aria-hidden","true"); s.appendChild(deco);
+  // 再生の刻み: 字幕は 0.3 秒から頭から順に（合わせて 1.15 秒まで）→ 語が決まる。どの長さの問いでも 1.5〜2.5 秒に収める
+  const cap=capNode(q,v==="loud"), n=+cap.dataset.n, cs=Math.min(170,1150/Math.max(1,n-1)), capEnd=300+(n-1)*cs+220;
+  s.style.setProperty("--cs",cs.toFixed(1)+"ms"); s.style.setProperty("--hs",Math.round(v==="loud"?Math.max(1150,capEnd-120):Math.max(1150,capEnd))+"ms");
+  s.style.setProperty("--st",Math.min(50,Math.round(200/Math.max(1,(q.n||1)-1)))+"ms");
+  const stage=el("div","ps-stage");
+  if(v==="loud"){ stage.setAttribute("aria-hidden","true"); stage.appendChild(hookNode(q,t)); } // 舞台の大きい語は飾り。文は字幕にある
+  else { stage.appendChild(cap); if(v==="calm") stage.appendChild(el("p","soft",SOFT)); }
+  s.appendChild(stage);
+  const low=el("div","ps-low"), cb=el("div","ps-cap");
+  if(q.label) cb.appendChild(el("span","stamp",q.label));
+  if(v==="loud") cb.appendChild(cap);
+  if(q.credit) cb.appendChild(el("p","sig","— "+q.credit+" から借りた問い"));
+  if(!q.replies.length) cb.appendChild(el("p","none","まだだれも応えていない問い。"));
+  low.appendChild(cb);
+  const rail=el("div","rail");
+  if(q.replies.length){ rail.appendChild(railBtn("read",q.replies.length,true)); rail.appendChild(railBtn("write",0,false)); }
+  else rail.appendChild(railBtn("write",0,true)); // 返事が無い問いは「ここから書く」が主
+  low.appendChild(rail); s.appendChild(low);
+  const nb=el("button","nx",i<cur.length-1?"つぎの問い ↓":"ここでひと区切り ↓"); nb.type="button"; nb.dataset.act="next"; s.appendChild(nb);
+  return s; }
+function endCard(){ const left=order.some(q=>!seen.has(q.id)&&cur.every(it=>it.q!==q)), s=el("section","ps ps-end on"); s.setAttribute("aria-label","ひと区切り");
+  const im=el("img"); im.src=MARK; im.alt=""; s.appendChild(im);
+  s.appendChild(el("h2",null,left?"ここで、ひと区切り。":"いま読める問いは、ここまで。"));
+  if(!left) s.appendChild(el("p","help","新しい問いと返事が届いたら、また並びます。"));
+  // 止める側を先に、同じ大きさで
+  const w=el("div","wact"), a=el("button","btn btn-secondary","きょうはここまで"); a.type="button"; a.dataset.act="stop"; w.appendChild(a);
+  if(left){ const b=el("button","btn btn-secondary","もう少し見る"); b.type="button"; b.dataset.act="more"; w.appendChild(b); }
+  s.appendChild(w); s.appendChild(el("p","soft",SOFT)); return s; }
+
+// 字の大きさを、その1枚に収まるように決める（語は舞台いっぱいまで。文は 20px より小さくしない）
+function retpl(sec,t){ const it=cur.find(x=>x.q.k===sec.dataset.id); if(!it) return false; sec.classList.remove("t"+sec.dataset.t); sec.classList.add("t"+t); sec.dataset.t=t; it.t=t;
+  const st=sec.querySelector(".ps-stage"), old=st.querySelector(".hk"); if(old) st.replaceChild(hookNode(it.q,t),old); return true; }
+// 行の頭に小さい「っ」や「ー」が来ているか（来ていたら、字を1段小さくして行の切れ目を変える）
+function smallHead(cap){ let top=null, bad=false;
+  cap.querySelectorAll(".cw b").forEach(b=>{ const nd=b.firstChild; if(!nd||bad) return; let off=0;
+    Array.from(nd.data).forEach(ch=>{ const r=document.createRange(); r.setStart(nd,off); r.setEnd(nd,off+ch.length); off+=ch.length; const t=r.getBoundingClientRect().top;
+      if(top===null||t>top+6){ if(top!==null&&"っゃゅょッャュョー".indexOf(ch)>=0) bad=true; top=t; } }); });
+  return bad; }
+function fit(sec){
+  const v=sec.dataset.v, L=+sec.dataset.len||1, n=+sec.dataset.n||1, stage=sec.querySelector(".ps-stage"), cap=sec.querySelector(".cap"); if(!stage||!cap||!stage.clientWidth) return;
+  const put=(k,x)=>sec.style.setProperty(k,x+"px"), over=()=>sec.scrollHeight>sec.clientHeight+1;
+  const tidy=fs=>{ let f=fs; while(f>20&&smallHead(cap)){ f--; put("--cfs",f); } if(f!==fs&&smallHead(cap)){ f=fs; put("--cfs",f); } return f; };
+  if(v!=="loud"){ const soft=stage.querySelector(".soft"); let fs=L<=12?32:L<=20?28:L<=36?25:L<=48?23:22; if(v==="calm") fs=Math.min(fs,28); put("--cfs",fs);
+    const tall=()=>cap.offsetHeight+(soft?soft.offsetHeight+18:0)>stage.clientHeight+.5;
+    for(let k=0;k<12&&tall()&&fs>20;k++){ fs--; put("--cfs",fs); }
+    tidy(fs);
+    sec.dataset.fit=(tall()||over())?"over":"ok"; return; }
+  put("--cfs",L<=26?22:20); if(L<=26) tidy(22);
+  const t=+sec.dataset.t, hk=stage.querySelector(".hk"), cs=getComputedStyle(stage);
+  const W=stage.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  let H=stage.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  if(H<150){ put("--cfs",20); H=stage.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom); } // 低い画面では、字幕を 20px にして舞台を広く
+  const lns=Array.prototype.slice.call(hk.querySelectorAll(".ln")); let hfs=0, d=0;
+  const set=()=>{ if(hfs) put("--hfs",hfs); if(d) put("--d",d); }, tall=()=>hk.offsetHeight>H+.5;
+  if(t===2){ hfs=Math.min(200,Math.floor(H/n/1.12),Math.floor(W*.62)); if(hfs<64&&retpl(sec,1)) return fit(sec); set(); for(let k=0;k<40&&tall()&&hfs>40;k++){ hfs=Math.floor(hfs*.95); set(); } }
+  else if(t===4){ d=Math.floor(Math.min(W*.82,300,H*.84)); set(); }
+  else { const top={1:190,3:140,5:132,6:160}[t]||160, avail=t===3?W*.94:W, maxLen=Math.max.apply(null,lns.map(l=>l.children.length).concat(1));
+    hfs=Math.min(top,Math.floor(avail/maxLen)); set();
+    const w=Math.max.apply(null,lns.map(l=>l.offsetWidth).concat(1));
+    if(w>avail||(w<avail*.92&&hfs<top)){ hfs=Math.min(top,Math.floor(hfs*avail/w)); set(); }
+    for(let k=0;k<60&&tall()&&hfs>40;k++){ hfs=Math.floor(hfs*.94); set(); }
+    if((tall()||hfs<48)&&t!==1&&retpl(sec,1)) return fit(sec); }
+  sec.dataset.fit=(tall()||over())?"over":"ok";
+}
+const scroller=$("#lkScroll"), look=$("#look"), home=$("#home"), head=$("#head"), door=$("#door");
+function fitAll(){ if(look.hidden) return; scroller.querySelectorAll(".ps:not(.ps-end)").forEach(fit); }
+// その1枚に入ったら、1回だけ再生する（.on を付ける）。戻ってきた1枚は、組み上がった形のまま
+let io=null;
+function watchIn(){ if(io) io.disconnect(); const ps=scroller.querySelectorAll(".ps:not(.on)");
+  if(!("IntersectionObserver" in window)){ ps.forEach(s=>s.classList.add("on")); return; }
+  io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting&&e.intersectionRatio>=.55){ e.target.classList.add("on"); io.unobserve(e.target); } }),{root:scroller,threshold:[.55]});
+  ps.forEach(s=>io.observe(s)); }
+// もう一度見たいとき: その1枚を押すと、最初から1回
+function replay(sec){ if(RM||!sec.classList.contains("on")) return; sec.classList.remove("on"); void sec.offsetWidth; sec.classList.add("on"); }
+function renderLook(){ scroller.textContent=""; cur.forEach((it,i)=>scroller.appendChild(poster(it,i))); scroller.appendChild(endCard()); built=true; fitAll(); scroller.scrollTop=0; watchIn(); }
+
+// ── 入口の1枚（束に出すのは、大きい1語の問いだけ。悩み・重い問いは出さない） ──
+function renderDoor(){ door.querySelectorAll(".dp,.wait").forEach(x=>x.remove()); if(!cur.length){ door.appendChild(el("span","wait","いま読める問いはありません。")); return; }
+  const go=door.querySelector(".go"), louds=cur.filter(it=>it.q.v==="loud"), front=louds[0]||null;
+  // 奥の2枚は、縦に置いて読める語（かな・漢字で5字まで）を先に
+  // 色は、手前の1枚・もう1枚と違うものを先に（束が1つのかたまりに見えないように）
+  const rest=louds.slice(1), used=[front?front.pal.bg:""], backs=[];
+  const bare=q=>q.hook.replace(/^[「『“（(]+|[」』”）)]+$/g,""), caps=s=>/^[A-Z0-9]{1,4}$/.test(s); // 奥の1枚では、かっこを外した語だけを見せる
+  const sc=it=>{ const s=bare(it.q); return ((Array.from(s).length<=5&&!/[A-Za-z0-9]/.test(s))?0:caps(s)?2:4)+(used.indexOf(it.pal.bg)>=0?1:0); };
+  for(let k=0;k<2;k++){ const c=rest.filter(it=>backs.indexOf(it)<0).sort((a,b)=>sc(a)-sc(b))[0]; if(c){ backs.push(c); used.push(c.pal.bg); } }
+  [[backs[1],"dp-l"],[backs[0],"dp-r"],[front,"dp-f"]].forEach(pair=>{ const it=pair[0], cls=pair[1]; if(!it&&cls!=="dp-f") return; const p=el("span","dp "+cls); p.setAttribute("aria-hidden","true");
+    if(!it){ setPal(p,CALM); const im=el("img"); im.src=MARK; im.alt=""; p.appendChild(im); }
+    else { setPal(p,it.pal); const q=it.q;
+      if(cls==="dp-f"){ const hk=el("span","hk"); hk.appendChild(el("span","ln",q.hook)); p.appendChild(hk); p.appendChild(capNode(q,true)); }
+      else { const s=bare(q); p.appendChild(el("span","vh"+(caps(s)?" up":""),s)); } }
+    door.insertBefore(p,go); });
+  const f=door.querySelector(".dp-f"), hk=f&&f.querySelector(".hk"), ln=hk&&hk.querySelector(".ln");
+  if(ln){ let s=Math.min(96,Math.floor(178/Math.max(1,front.q.n))); hk.style.setProperty("--hfs",s+"px"); const w=ln.offsetWidth; if(w>178){ s=Math.floor(s*178/w); hk.style.setProperty("--hfs",s+"px"); }
+    for(let k=0;k<30&&f.scrollHeight>f.clientHeight+1&&s>40;k++){ s-=4; hk.style.setProperty("--hfs",s+"px"); } }
+  door.setAttribute("aria-label","みんなの「なんで？」をただ見る。はじめの問い: "+cur[0].q.body); }
+
+// ── 返事のシート／ここから書く ──
+const shade=$("#shade"), sheet=$("#sheet"), shT=$("#shT"), shBody=$("#shBody"); let lastFocus=null;
+function openSheet(it,kind,from){ const q=it.q; lastFocus=from||null;
+  shT.textContent=kind==="read"?"返事 "+q.replies.length:"ここから書く";
+  shBody.textContent=""; shBody.appendChild(el("p","sh-q",q.body));
+  if(q.credit) shBody.appendChild(el("p","sig","— "+q.credit+" から借りた問い"));
+  if(kind==="read"){
+    if(q.replies.length) q.replies.forEach(a=>{ const d=el("div","other"); d.appendChild(el("b",null,(a.responder_role||"だれか")+" の考え")); d.appendChild(document.createTextNode(String(a.body||""))); shBody.appendChild(d); });
+    else shBody.appendChild(el("p","help","まだだれも応えていない問い。"));
+  } else { // 試作では、書く画面までは作らない（本体の「ここから書く」と同じ2つの入口を置くだけ）
+    const note=el("p","help","試作ではここまで。本体では、この問いを持ったまま書く画面に進みます。"); note.hidden=true; note.setAttribute("role","status");
+    ["自分の「なんで？」を書く","思ったことをノートに残す"].forEach(lab=>{ const b=el("button","btn btn-secondary",lab); b.type="button"; b.addEventListener("click",()=>{ note.hidden=false; }); shBody.appendChild(b); });
+    shBody.appendChild(note); }
+  shBody.appendChild(el("p","soft",SOFT));
+  shade.hidden=false; look.inert=true; shBody.scrollTop=0; sheet.focus({preventScroll:true}); }
+function closeSheet(){ if(shade.hidden) return; shade.hidden=true; look.inert=false; if(lastFocus&&lastFocus.focus) lastFocus.focus({preventScroll:true}); }
+shade.addEventListener("click",e=>{ if(e.target===shade) closeSheet(); });
+$("#shClose").addEventListener("click",closeSheet);
+
+// ── 開く・とじる・送る ──
+let ready=false, viaDoor=false;
+function openLook(){ if(!ready||!look.hidden) return; look.hidden=false; home.inert=true; head.inert=true; document.documentElement.style.overflow="hidden";
+  if(!built) renderLook(); else { fitAll(); scroller.scrollTop=0; }
+  scroller.focus({preventScroll:true}); }
+function closeLook(){ closeSheet(); if(look.hidden) return; look.hidden=true; home.inert=false; head.inert=false; document.documentElement.style.overflow=""; viaDoor=false; door.focus({preventScroll:true}); }
+function leave(){ if(viaDoor&&location.hash==="#look") history.back(); else { history.replaceState(null,"",location.pathname+location.search); closeLook(); } }
+// 次の束へ。見た問いは並べ直さない。残りが無ければ false
+function advance(){ cur.forEach(it=>seen.add(it.q.id)); const b=pickBundle(); cur=b.length?dress(b):[]; built=false; if(cur.length) renderDoor(); return cur.length>0; }
+function route(){ if(location.hash==="#look") openLook(); else closeLook(); }
+door.addEventListener("click",()=>{ viaDoor=true; });
+$("#lkClose").addEventListener("click",leave);
+window.addEventListener("hashchange",route);
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(!shade.hidden) closeSheet(); else if(!look.hidden) leave(); });
+scroller.addEventListener("click",e=>{
+  const sec=e.target.closest(".ps"); if(!sec) return; const b=e.target.closest("[data-act]"), act=b?b.dataset.act:"";
+  if(act==="read"||act==="write"){ const it=cur.find(x=>x.q.k===sec.dataset.id); if(it) openSheet(it,act,b); }
+  else if(act==="next"){ const nx=sec.nextElementSibling; if(nx) scroller.scrollTo({top:nx.offsetTop,behavior:RM?"auto":"smooth"}); }
+  else if(act==="more"){ if(advance()){ renderLook(); scroller.focus({preventScroll:true}); } else renderLook(); }
+  else if(act==="stop"){ advance(); leave(); }
+  else if(!sec.classList.contains("ps-end")) replay(sec); });
+let rz=null; window.addEventListener("resize",()=>{ clearTimeout(rz); rz=setTimeout(fitAll,120); });
+
+fetch("public-data.json",{cache:"no-store"}).then(r=>{ if(!r.ok) throw new Error("load"); return r.json(); }).then(d=>{
+  order=shuffle(prep(d)).sort((a,b)=>(a.replies.length?0:1)-(b.replies.length?0:1));
+  cur=dress(pickBundle()); ready=true; renderDoor(); route();
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ fitAll(); });
+}).catch(()=>{ const w=$("#doorWait"); if(w) w.textContent="いま読める問いはありません。"; });
+})();
+</script>
+</body>
+</html>
