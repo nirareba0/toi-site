@@ -99,3 +99,29 @@ test("軽い語の表にあっても、恋・家・つらい気持ちや範囲�
   assert.equal(posterWord({id,text:"電車のこと",rawFeel:"fuan"}), "");
   assert.equal(posterWord({id,text:"電車のこと",theme:"恋・好き"}), "");
 });
+
+test("挿絵のある問いも公開候補だけ。人の返事の間に未読の古典を置き、次の入口では見た問いを使わない", () => {
+  const ids = ["1e6a0319","1c6a15a6","389910de","a8b94ffc"];
+  const pool = POOL.concat(ids.map((id,i) => mk(id,i,"r")));
+  const choose = skip => watchOrder(pool, { hasAi, mix:true, skip, rand:seq(9) });
+  const first = choose([]);
+  assert.deepEqual(first.slice(0,3),ids.slice(0,3));
+  assert.ok(first[3].startsWith("a"));
+  const second = choose(first);
+  assert.equal(second[0],ids[3]);
+  assert.ok(!second.some(id => first.includes(id)));
+  assert.ok(!choose([ids[0]]).includes(ids[0]));
+  assert.ok(choose([]).every(id => !id.startsWith("n")));
+});
+
+test("抜粋は承認済みの返事の連続した原文だけを使う", async () => {
+  const { samples } = await import("../js/watch.mjs");
+  const text = "あ。い。う。え！お。";
+  const replies = [{status:"held",text:"保留"}, {status:"live",from:"匿名",text}, ...R("大学生")];
+  const pair = samples({id:"1e6a0319",replies});
+  assert.equal(pair[0].text,"う。え！");
+  assert.equal(pair[0].whole,false);
+  assert.equal(pair[1].whole,true);
+  assert.deepEqual(pair.map(x=>x.from),["匿名","大学生"]);
+  assert.ok(text.includes(pair[0].text));
+});

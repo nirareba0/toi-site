@@ -8,7 +8,7 @@
 // 画面のファイルの置き場を大きく変えたら CACHE の版を上げる（古い置き場は activate で消える）。
 const CACHE = 'nandepost-shell-2026-12-05-exp2';
 const SHELL = ['./', 'index.html', 'classic.html', 'style.css', 'js/app.js', 'js/api.js', 'js/core.mjs', 'js/line.js', 'js/push.mjs', 'js/standalone.mjs', 'js/staff.mjs', 'js/config.js',
-  'site.webmanifest', 'assets/icon-192.png', 'assets/mark-kamo.png', 'js/counts.mjs', 'js/experiments.mjs', 'js/reads.mjs', 'js/watch.mjs'];
+  'site.webmanifest', 'assets/icon-192.png', 'assets/mark-kamo.png', 'js/counts.mjs', 'js/experiments.mjs', 'js/reads.mjs', 'js/watch.mjs', 'js/watch-art.mjs', 'watch.css'];
 
 const PUSH_TITLE = 'なんでポスト';
 const PUSH_TEXT = {

@@ -1,7 +1,8 @@
+export { landscape, skyColor } from "./watch-art.mjs";
 // ただ見る欄の並べ方（12-04 作。12-05 本人「問いがループしているのと、回答がまだない問いは優先順位は下げたいね」で直した）。
 //
 // - この訪問でもう見た問いは並べない（「もう少し見る」で同じ問いをまた詰めない）。足りなければ7枚より短くする
-// - 返事のある問い → 古典の言葉だけの問い → まだ何も無い問い。何も無い問いは、ほかを見終わってから
+// - 返事のある問い（mix では途中で古典も） → 古典の言葉だけの問い → まだ何も無い問い。何も無い問いは、ほかを見終わってから
 // - 同じ段では、この端末でまだ読み切っていない問いを先に（前の訪問で読んだ問いが毎回先頭に来ないように）
 // - そのうえで、となりと気持ちか分野が違う問い・ちがう人の返事・長さが交互、を選ぶ（12-04 のまま）
 
@@ -15,15 +16,44 @@ export function tier(q, hasAi = () => false) {
   return liveReplies(q).length ? 2 : hasAi(q) ? 1 : 0;
 }
 
-// 段と「まだ読んでいない」の重みは、となりとの違い（最大 +6・−3）でひっくり返らない差にしてある
-const BASE = [0, 20, 30], UNREAD = 15;
+// 段と「まだ読んでいない」の重みは、となりとの違いでひっくり返らない差にしてある
+const BASE = [0, 200, 300], UNREAD = 150;
+
+// 本文の写しを作らず、挿絵・抜粋の位置だけを指定。対象が下がったら候補にも入らない。
+const illustrated = new Map([
+  ['1e6a0319', 'penguin'], ['1c6a15a6', 'travel'], ['389910de', 'time'], ['a8b94ffc', 'tea'],
+]);
+export const illustration = q => illustrated.get(q.id.slice(0, 8));
+
+// 人の返事の中の連続した原文。途中から見せるときも、開けば全員の全文を元の順で読める。
+export function samples(q) {
+  const replies = liveReplies(q);
+  const scene = illustration(q);
+  const pair = scene === 'tea' && replies.length >= 3 ? [replies[0], replies[2]] : replies.slice(0, 2);
+  return pair.map((r, i) => {
+    const sentences = r.text.match(/[^。？！\n]+[。？！]*|[。？！]+/gu) || [];
+    const start = scene === 'penguin' ? 2 : scene === 'travel' && !i ? 1 : 0;
+    const excerpt = scene === 'penguin' ? sentences.slice(start, start + 2).join('')
+      : scene === 'time' ? r.text.split('\n').slice(0, 2).join('\n') : sentences[start];
+    const text = excerpt && r.text.includes(excerpt) ? excerpt : sentences[0] || r.text;
+    return { from:r.from, text, whole:text === r.text };
+  });
+}
+
+// 初回は分野をまたいで絵のある問いをつなぎ、別の切り口のある問いを次の入口にも残す。
+function editorScore(q, position) {
+  const art = illustration(q);
+  if (!position) return ({ penguin:40, tea:36, travel:32, time:28 })[art] || 0;
+  if (art === 'tea') return -10;
+  return ({ travel:12, time:7, penguin:6 })[art] || 0;
+}
 
 /**
  * pool: いま読める問い。first: 先頭に置く問いの id（見ていても置く）。
  * skip: この訪問でもう見た id。read: この端末で前に読み切った id。hasAi(q): 古典の言葉があるか。
  * 返すのは id の並び（最大 n）。見ていない問いが無ければ空（first を除く）
  */
-export function watchOrder(pool, { first = '', skip = [], read = [], hasAi = () => false, rand = Math.random, n = W_N } = {}) {
+export function watchOrder(pool, { first = '', skip = [], read = [], hasAi = () => false, rand = Math.random, n = W_N, mix = false } = {}) {
   const sk = new Set(skip), rd = new Set(read);
   const f = first ? pool.find((q) => q.id === first) : null;
   const sh = pool.filter((q) => q !== f && !sk.has(q.id));
@@ -31,8 +61,13 @@ export function watchOrder(pool, { first = '', skip = [], read = [], hasAi = () 
   const out = f ? [f] : [], used = new Set(out.map((q) => q.id));
   while (out.length < n) {
     const prev = out[out.length - 1], cand = sh.filter((q) => !used.has(q.id)); if (!cand.length) break;
+    // 見る欄では、人の返事の間に未読の古典だけの問いを一度はさむ。
+    const interlude = mix && out.length === 3 && out.every(q => tier(q, hasAi) === 2);
     const sc = (q) => BASE[tier(q, hasAi)] + (rd.has(q.id) ? 0 : UNREAD)
-      + (!prev || q.feel !== prev.feel || q.theme !== prev.theme ? 4 : 0)
+      + (interlude && !rd.has(q.id) && tier(q, hasAi) === 1 ? 120 : 0)
+      + (interlude && q.id.startsWith('2c5265d4') && hasAi(q) && !liveReplies(q).length ? 3 : 0)
+      + (mix && liveReplies(q).length ? editorScore(q, out.length) : 0)
+      + (!prev || q.feel !== prev.feel || q.theme !== prev.theme ? 14 : 0)
       + (prev && q.feel !== prev.feel && q.theme !== prev.theme ? 1 : 0)
       + (prev && fromOf(q) && fromOf(q) === fromOf(prev) ? -3 : 0)
       + (prev && (q.text.length > 24) !== (prev.text.length > 24) ? 1 : 0);
