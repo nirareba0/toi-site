@@ -15,7 +15,7 @@ body.watching,body.book-open{
 }
 .w-top span{display:flex;align-items:center;gap:7px}
 .w-top img{width:34px}
-.w-top button{border:0;background:none;padding:0;min-height:44px;font-size:var(--fs-14)}
+.w-top button{border:0;background:none;padding:0;min-height:44px;min-width:44px;font-size:var(--fs-14)}
 .w-top .w-support{font:600 var(--fs-13)/1.45 var(--text);color:var(--muted);text-decoration:underline;text-underline-offset:4px}
 .wcard,.wend{display:flex;flex-direction:column;flex:1}
 .spread{background:var(--sky);padding-top:12px;position:relative;text-align:center}
