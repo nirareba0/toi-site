@@ -187,6 +187,10 @@ textarea.box:focus-visible,input.field:focus-visible,select:focus-visible{outlin
 .softline{font-size:var(--fs-14);color:var(--muted)}
 .choice{display:flex;gap:12px;align-items:center;text-align:left;background:var(--white);border:1px solid var(--border);border-radius:var(--r-card);padding:14px;width:100%}
 @media (hover:hover){.choice:hover{border-color:var(--blue)}}
+.aiv-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.aiv-face{width:48px;height:48px;flex:none;border-radius:50%}
+.aiv-easy{margin:6px 0 0;padding:10px 12px;border-radius:12px;background:#fff8e6;border:1px solid #f0dcaa;font-size:.95rem;line-height:1.7}
+.feat-faces{display:flex;gap:4px;margin-bottom:6px}.feat-faces .aiv-face{width:40px;height:40px}
+.feat-classic{gap:8px}.feat-classic .choice{border-left:4px solid #b07a12;align-items:flex-start}.feat-classic .choice b{font-size:1.05rem;display:block}.feat-classic .choice span{display:block;margin-top:4px}
 .choice img{width:40px;height:40px;flex:none}
 .choice b{font-family:var(--heading);display:block}
 .choice span{font-size:var(--fs-13);color:var(--muted)}
@@ -276,11 +280,18 @@ body.teen{margin:0}
 .other b{display:block;font-size:var(--fs-12);color:var(--blue);font-family:var(--heading)}
 /* AI の視点（12-03 棚の作り: 古典の言葉が主役。人ごとに左の色を決める） */
 .aiv-box{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+/* 話の入り口（応える大人の画面だけ・12-05） */
+.tp{border-left:4px solid var(--blue);padding:10px 12px;background:#fff;border-radius:12px}
+.tp-list{list-style:none;margin:6px 0 8px;padding:0;display:flex;flex-direction:column;gap:10px}
+.tp-list li{overflow-wrap:anywhere}
+.tp-list b{display:block;font-family:var(--heading);font-size:1rem;line-height:1.5}
+.tp-list span{display:block;font-size:.85rem;color:var(--muted);line-height:1.6}
 .aiv-top{margin:0;font-size:var(--fs-14);overflow-wrap:anywhere}
 .aiv-top b{font-family:var(--heading);margin-right:6px;color:var(--muted);font-size:var(--fs-12)}
 .aiv{--c:var(--blue);border-left:4px solid var(--c);padding:2px 0 2px 12px;font-size:var(--fs-14);overflow-wrap:anywhere}
 .aiv+.aiv{margin-top:10px}
 .aiv-who{display:inline-block;font-size:var(--fs-14);font-family:var(--heading);font-weight:700;color:var(--body);background:var(--tag);border-radius:var(--r-pill);padding:1px 10px}
+.aiv-bridge{margin:6px 0 0;font-size:.85rem;font-weight:700;color:var(--c);overflow-wrap:anywhere}
 .aiv p{margin:4px 0}
 .aiv .aiv-q{font-size:var(--fs-16);line-height:1.6;margin:8px 0 2px;font-family:var(--heading)}
 .aiv .aiv-plain{font-size:var(--fs-14);line-height:1.55}
@@ -587,24 +598,28 @@ async function rpc(fn,args){
 let TRK=null; const trkQ=[];
 function trk(fn){ const a=[].slice.call(arguments,1); if(S.entry==="staff") return; if(TRK){ try{ TRK[fn].apply(TRK,a); }catch(e){} } else if(trkQ.length<60) trkQ.push([fn,a]); }
 const count=ev=>trk("hit",ev);
-function sendCount(ev,side,src,arm){ if(!API.ok) return null; const b={p_event:ev,p_side:side,p_src:src}; if(arm) b.p_arm=arm;
-  return fetch(API.url+"/rest/v1/rpc/next_count",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json",apikey:API.key,Authorization:"Bearer "+API.key},body:JSON.stringify(b)}); }
+// 中高生の「みんなの問い」で、人の問いを1つ開いた（人の返事か古典の言葉が読める形なら view も）
+function tbCount(id){ const q=S.questions.find(x=>x.id===id); if(q) trk("question",q.id,q.theme,!!(q.replies.some(r=>r.status==="live")||aiOf(q))); }
+function sendCount(ev,side,src){ if(!API.ok) return null;
+  return fetch(API.url+"/rest/v1/rpc/next_count",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json",apikey:API.key,Authorization:"Bearer "+API.key},body:JSON.stringify({p_event:ev,p_side:side,p_src:src})}); }
 // ---- 施策の群（js/experiments.mjs）と、読み切った問い（js/reads.mjs）----
-// 群は端末の中で振り分け、数には群の名前だけを付ける。読み切った問いは、この端末にだけ覚える（送らない）
+// 本番の DB は群（p_arm）と next_experiments_on を持たない（12-14 に本番へ載せたときの決め: 数える口は main の next-counts.sql のまま）。
+// 群の問い合わせは失敗して空になり、数は群なしで送る。読み切った問いは、この端末にだけ覚える（送らない）
 let ARMS={}, RDM=null, LS=null;
 async function loadCounts(){
   try{ const m=await import("./js/counts.mjs"), p=new URLSearchParams(location.search);
     let ss=null, ls=null; try{ ss=window.sessionStorage; ls=window.localStorage; }catch(e){}
     const mem=()=>{ const o={}; return {getItem:k=>(k in o?o[k]:null),setItem:(k,v)=>{ o[k]=String(v); },removeItem:k=>{ delete o[k]; }}; }; ss=ss||mem(); ls=ls||mem(); LS=ls;
-    if(p.has("nocount")) m.setNoCount(ls,p.get("nocount")!=="0");
-    // 入口（?src=）は、その訪問のあいだだけ覚える（前に来たときの入口を、次の訪問に付けない）
-    try{ if(p.get("src")) ss.setItem("toi.src",p.get("src")); }catch(e){}
-    // 動いている施策を聞いてから数えはじめる（開いた、にも群を付けるため）。答えが遅ければ 1.5 秒で群なしにする
+    // 数えない端末: ?nocount=1 を付けて開いた端末と、運営の画面（#staff）を開いたことのある端末（?nocount=0 で戻せる）
+    if(p.has("nocount")) m.setNoCount(ls,p.get("nocount")!=="0"); else if(S.entry==="staff") m.setNoCount(ls,true);
+    // 入口（?src=）は、その訪問のあいだだけ覚える（前に来たときの入口を、次の訪問に付けない）。決まった形（英小文字・数字・ハイフン 24字まで）でないものは覚えない・送らない
+    try{ const sv=m.cleanSrc(p.get("src")); if(sv) ss.setItem("toi.src",sv); }catch(e){}
+    const mk=()=>m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return m.cleanSrc(ss.getItem("toi.src")); }catch(e){ return ""; } }});
     try{ const [x,r]=await Promise.all([import("./js/experiments.mjs"),import("./js/reads.mjs")]); RDM=r;
       const on=API.ok?await Promise.race([rpc("next_experiments_on",{}).catch(()=>[]),new Promise(res=>setTimeout(()=>res([]),1500))]):[];
-      const before=JSON.stringify(ARMS); ARMS=x.assign(ls,on,{force:p.get("exp")||""}); if(JSON.stringify(ARMS)!==before) render();
-      TRK=m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return ss.getItem("toi.src")||""; }catch(e){ return ""; } },arms:()=>x.armTags(ARMS).filter(tag=>!tag.startsWith("rr1:"))});
-    }catch(e){ TRK=TRK||m.makeTracker({send:sendCount,session:ss,local:ls,side:()=>S.entry==="teen"||S.entry==="adult"?S.entry:"",src:()=>{ try{ return ss.getItem("toi.src")||""; }catch(e2){ return ""; } }}); }
+      const before=JSON.stringify(ARMS); ARMS=x.assign(ls,Array.isArray(on)?on:[],{force:p.get("exp")||""}); if(JSON.stringify(ARMS)!==before) render();
+    }catch(e){}
+    TRK=TRK||mk();
     trkQ.splice(0).forEach(([fn,a])=>{ try{ TRK[fn].apply(TRK,a); }catch(e){} });
   }catch(e){} }
 // 読み切った: 問いの1文と、返事（と古典の言葉）の終わりまでが画面に出ていた。はじめてなら端末に覚え、「読み切った」を +1（その訪問で1回）
@@ -664,24 +679,44 @@ async function refresh(){
 const PV={items:{}};
 async function loadAI(){ try{ const r=await fetch("data/perspectives.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.v===2&&j.items&&typeof j.items==="object"){ PV.items=j.items; return true; } }catch(e){} return false; }
 const aiOf=q=>{ const v=q&&PV.items[q.id]; return v&&Array.isArray(v.voices)&&v.voices.length?v:null; };
+// 話の入り口（12-05 本人「どこをポイントにして話す？という問いの再定義があってもいいかもね」→ 出す画面は「Ａで」＝応える大人の画面だけ）
+// 古典の言葉が付かない問いに、AI が問いの言葉から書いた小さい問い2〜3つ。中身は data/talk-points.json（運営の PC の scripts/ai-perspectives/reframe.mjs）。
+// 中高生の画面には出さない。古典の言葉がある問いでは出さない。読めなくても画面は前のまま
+const TP={items:{}};
+async function loadTP(){ try{ const r=await fetch("data/talk-points.json",{cache:"no-cache"}); if(!r.ok) return false; const j=await r.json(); if(j&&j.v===1&&j.items&&typeof j.items==="object"){ TP.items=j.items; return true; } }catch(e){} return false; }
+// 12-06 レビュー: 中身が崩れていても画面を落とさない（文字の point・opens がそろったものだけ・3つまで）
+const tpOf=q=>{ const v=q&&!aiOf(q)&&TP.items[q.id]; const ps=v&&Array.isArray(v.points)?v.points.filter(p=>p&&typeof p.point==="string"&&p.point.trim()&&typeof p.opens==="string"&&p.opens.trim()).slice(0,3):[]; return ps.length>=2?ps:null; };
+function tpBlock(q){ const ps=tpOf(q); if(!ps) return '';
+  return '<div class="sec tp"><span class="eyebrow">どこをポイントにして話す？</span>'+
+    '<ul class="tp-list">'+ps.map(p=>'<li><b>'+esc(p.point)+'</b><span>'+esc(p.opens)+'</span></li>').join("")+'</ul>'+
+    '<p class="aiv-note">問いの言葉から AI が書いた、話の入り口の例です。1つから話しても、ぜんぶ使わなくてもかまいません。中高生の画面には出ません。</p></div>'; }
 // 人ごとの色（問いが変わっても同じ人は同じ色）
 const AIC={buddha:"#b07a12",kenko:"#6f5fae",confucius:"#b04a35",soseki:"#2b7585",nietzsche:"#3a5bab",socrates:"#2f8a5c",christ:"#8c4f80",miki:"#55803a",kenji:"#c1622f",marcus:"#5f6670"};
 // 12-03 Fable のレビュー 直し1: 最初は「名前・言葉・問い返し」だけ。AI の応え・出典・場面・英語は「応えと出どころを読む」に畳む
 // opt.adult: 応える側（大人）の画面。問い返しは中高生あてなので札を「中高生への問い返し」にする
+// 似顔絵（12-05 本人「偉人とかだったら肖像画か似顔絵をいれてポップな感じにしよう」→「簡素すぎる…愛着湧くようなキャラクターに」）:
+// 画像生成（Flow・Nano Banana Pro）で8人を1枚に描き、丸く切り抜いた。assets/faces/<key>.webp（144px）
+// 12-05 本人「ちょっとかわいすぎるな、元の肖像画ベースで目鼻口をシンプルにするくらいで」→ パブリックドメインの肖像画を1人1枚手本に、目鼻口だけ簡単にして描き直した（v2）
+// 12-05 本人「アイコンはそれでいいので本番に反映させて」。空の Set にすれば絵を出さない
+const FACES=new Set(["socrates","nietzsche","kenko","confucius","soseki","buddha","miki","kenji"]);
+const faceImg=(k,sz)=>FACES.has(k)?'<img class="aiv-face" src="assets/faces/'+k+'.webp" alt="" width="'+(sz||48)+'" height="'+(sz||48)+'" loading="lazy">':'';
+// かみ砕き（12-05 本人「内容の翻訳というかかみ砕いたＡＩ説明は基本的にいれるようにして」）: いつも開いて出す。古文の言い換えは、かみ砕きがあれば畳む
 function aiBlock(v,opt){ opt=opt||{};
   const hasEn=v.voices.some(x=>x.plain_label==="AI の訳"&&x.plain);
-  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+'わかれ目・言い換え・応え・問い返しも AI が書いています。</p>'+
+  return '<div class="aiv-box"><p class="aiv-note">古典の本の言葉を、AI が選んで並べました。'+(hasEn?'日本語の本は訳文どおり、<b>英語の本は AI が訳したもの</b>です。':'言葉は本の訳文どおりです。')+(v.mode==="partial"?'頭の一言・':'わかれ目・')+'かみ砕き・言い換え・応え・問い返しは AI が書'+(FACES.size?'き、似顔絵も AI が描いています。':'いています。')+'</p>'+
     (v.axis?'<p class="aiv-top"><b>わかれ目（AI）</b>'+esc(v.axis)+'</p>':'')+
-    v.voices.map(x=>{ const en=x.plain_label==="AI の訳"&&!!x.plain;
-      const more=(x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
+    v.voices.map(x=>{ const en=x.plain_label==="AI の訳"&&!!x.plain, oldPlain=!en&&!!x.plain, foldPlain=oldPlain&&!!x.easy;
+      const more=(foldPlain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':'')+(x.answer?'<p class="aiv-ans"><span class="aiv-label">AI が'+esc(x.name)+'の考え方で応えると</span>'+esc(x.answer)+'</p>':'')+
         '<cite>'+esc(x.ref)+'</cite>'+
         (x.scene?'<p class="aiv-scene"><span class="aiv-label">どんな場面の言葉か（AI）</span>'+esc(x.scene)+'</p>':'')+
         (en?'<details><summary>英語の本の言葉</summary><blockquote lang="en">'+esc(x.text)+'</blockquote></details>':'');
-      return '<div class="aiv" style="--c:'+(AIC[x.key]||"var(--blue)")+'"><span class="aiv-who">'+esc(x.name)+'</span>'+(en?' <span class="aiv-label">AI の訳</span>':'')+
+      return '<div class="aiv" style="--c:'+(AIC[x.key]||"var(--blue)")+'"><div class="aiv-head">'+faceImg(x.key)+'<span class="aiv-who">'+esc(x.name)+'</span>'+(en?' <span class="aiv-label">AI の訳</span>':'')+'</div>'+
+        (x.bridge?'<p class="aiv-bridge">'+esc(x.bridge)+'</p>':'')+
         (en ? '<p class="aiv-q">「'+esc(x.plain)+'」</p>'
-          : '<p class="aiv-q">「'+esc(x.text)+'」</p>'+(x.plain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':''))+
+          : '<p class="aiv-q">「'+esc(x.text)+'」</p>'+(oldPlain&&!foldPlain?'<p class="aiv-plain"><span class="aiv-label">'+esc(x.plain_label||"AI の言い換え")+'</span>'+esc(x.plain)+'</p>':''))+
+        (x.easy?'<p class="aiv-easy"><span class="aiv-label">AI のかみ砕き</span>'+esc(x.easy)+'</p>':'')+
         (x.ask_back?'<p class="aiv-ask"><span class="aiv-label">'+(opt.adult?'中高生への問い返し（AI）':'AI の問い返し')+'</span>'+esc(x.ask_back)+'</p>':'')+
-        '<details class="aiv-more"><summary>'+(x.answer?'応えと出どころを読む':'出どころを読む')+'</summary>'+more+'</details></div>'; }).join("")+'</div>'; }
+        '<details class="aiv-more"><summary>'+(foldPlain?'言い換え・':'')+(x.answer?'応えと出どころを読む':'出どころを読む')+'</summary>'+more+'</details></div>'; }).join("")+'</div>'; }
 // 畳んだ形: 名前と、わかれ目の1行だけ見せる。開くと aiBlock
 function aiFold(v,opt){ return '<details class="aiv-fold"><summary><span class="subhead">古典の言葉（AI が選んだ）</span><b>'+v.voices.map(x=>esc(x.name)).join("・")+'</b>'+(v.axis?'<span class="ax"><span class="aiv-label">わかれ目（AI）</span>'+esc(v.axis)+'</span>':'')+'<span class="open">読む</span></summary>'+aiBlock(v,opt)+'</details>'; }
 const offlineMsg=()=>SV.error?'<p class="warn" role="status">いま、問いを読みこめません（'+(SV.error==="no_config"?'つなぐ設定がありません':'つながりませんでした')+'）。少しあとで開き直してください。</p>':'';
@@ -1349,6 +1384,14 @@ function nextMarks(q,kind){ const n=q.replies.filter(r=>r.status==="live").lengt
 function nextCard(n,kind,lead){ if(!n) return '';
   return '<button type="button" class="nextq" data-next="'+n.q.id+'" data-nkind="'+kind+'"><span class="eyebrow">'+lead+'</span>'+(n.why?'<span class="why">'+esc(n.why)+'</span>':'')+
     '<span class="t">'+esc(n.q.text)+'</span><span class="go"><span>'+esc(nextMarks(n.q,kind))+'</span><b>'+(kind==="teen"?'読む':'考えてみる')+' →</b></span></button>'; }
+// ホームの古典の札（12-05 本人「これらは本番に出して、回答の目玉として確認できるようにして」）。
+// 古典の言葉が付いた問いを1つ、日ごとに替えて出す。押すとその問いを開いた「みんなの問い」へ
+function classicFeat(){ const qs=tbCards().filter(q=>aiOf(q)); if(!qs.length) return '';
+  const q=qs[Math.floor(dayStart(Date.now())/864e5)%qs.length], ai=aiOf(q);
+  return '<section class="sec feat-classic"><span class="eyebrow">古典の言葉（AI が選んだ）</span>'+
+    '<button type="button" class="choice" data-tbfeat="'+q.id+'"><div><span class="feat-faces">'+ai.voices.map(v=>faceImg(v.key,40)).join("")+'</span><b>「'+esc(q.text)+'」</b>'+
+    '<span>'+esc(ai.voices.map(v=>v.name).join("・"))+'の言葉</span>'+(ai.axis?'<span>わかれ目（AI）: '+esc(ai.axis)+'</span>':ai.voices[0].bridge?'<span>'+esc(ai.voices[0].bridge)+'</span>':'')+'</div></button>'+
+    (qs.length>1?'<p class="help" style="margin:0">ほかに '+(qs.length-1)+' 問。「みんなの「なんで？」を見る」の先頭に並びます。</p>':'')+'</section>'; }
 function teenBrowseView(){
   const gs=genresOf(tbCards()), list=tbShown();
   const active=list.find(q=>tBrowse.open.includes(q.id)), shown=active?[active]:list;
@@ -1621,6 +1664,7 @@ function adultView(){
   if(aRun.homeNow==="save") h+=homeCard("save");
   // 応える側では、AI の視点は書いたあとに見せる（書く前に古典を読むと「これ以上言えない」になる・12-03 本人「おすすめでいいよ」）。人の考えは「先に読む」で畳む
   const ai=aiOf(q);
+  h+=tpBlock(q);
   if(others.length) h+='<div class="sec"><button type="button" class="btn btn-secondary" data-act="toggleOthers" aria-expanded="'+openOthers+'">'+(openOthers?'ほかの人の考えを閉じる':'ほかの人の考えを先に読む（'+others.length+'人）')+'</button>'+(openOthers?'<div class="others">'+others.map(r=>'<div class="other"><b>'+esc(r.from)+'</b>'+esc(r.text)+'</div>').join("")+'</div>':'')+'<p class="help">先に読んでも、読まずに考えてもいい。ちがう考えが並ぶほど、問いを出した人が自分で選べます。</p></div>';
   else h+='<p class="help">まだだれも考えていない問いです。最初の1人になれます。</p>';
   h+=nudgeLine(ai);
@@ -1867,6 +1911,7 @@ document.addEventListener("click",e=>{
     S.teenTab="feel"; save(); render(); window.scrollTo(0,0); return;
   }
   if(t.dataset.tbown){ tbOwnSheet(t.dataset.tbown); return; }
+  if(t.dataset.tbfeat){ const id=t.dataset.tbfeat; teenEnd=null; S.teenTab="home"; save(); tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[id],pin:id}; tbCount(id); render(); window.scrollTo(0,0); return; }
   // とじたら、その問いの頭へ戻す（下の「とじる」で3画面ぶん上へ飛ばないように）
   if(t.dataset.tbopen){ const id=t.dataset.tbopen, i=tBrowse.open.indexOf(id);
     if(i<0){ tBrowse.open.push(id); const q=S.questions.find(x=>x.id===id); if(q) trk("question",q.id,q.theme,!!(q.replies.some(r=>r.status==="live")||aiOf(q))); } else tBrowse.open.splice(i,1);
@@ -1920,8 +1965,8 @@ document.addEventListener("click",e=>{
   if(act==="sheetClose"){ if(sheetClose) sheetClose(); return; }
   const s=S.tf;
   if(act==="tnext"){ grabTeen();
-    if(s.step===4&&blanksFilled(s)) count("think");
     if(s.step===4){ if(!blanksFilled(s)){ toast(s.free?"4字から書けるよ":"空いているところを、自分の言葉でうめてね"); return; } if(s.q.trim().length>80){ toast("80字までにしてね"); return; }
+      count("think");
     }
     if(s.step===5 && !s.ans.trim()){ return; }
     const p=pathOf(s); s.step=p[Math.min(p.length-1,p.indexOf(s.step)+1)]; if(s.step===6) markDone(s); save(); render(); window.scrollTo(0,0); }
@@ -1935,6 +1980,7 @@ document.addEventListener("click",e=>{
   if(act==="quit"){ grabTeen(); if(wroteSomething(s)) confirmDrop("やめる","やめる"); else dropFlow(); }
   if(act==="nokeep"){ grabTeen(); confirmDrop("しまわずにおわる","おわる"); }
   if(act==="firstDone"){ count("stop"); dropFlow(); }
+  if(act==="endNote"){ teenEnd=null; render(); const n=$("#noteSec"); if(n) n.scrollIntoView(); }
   if(act==="endHome"){ count("stop"); teenEnd=null; render(); window.scrollTo(0,0); }
   // もう1つ考える: 流し直さず、次の問いを止めた札で出す（並べる形なら一覧へ）
   if(act==="endMore"){ aRun.end=null; aRun.prev=null; aRun.seen=0; aRun.paused=false; S.adultTab="today"; save(); if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why=RM?"rm":"manual"; } render(); window.scrollTo(0,0); }
@@ -2010,13 +2056,15 @@ window.addEventListener("hashchange",()=>location.reload());
   loadCounts(); trk("open",{standalone:STANDALONE}); try{ if(STANDALONE&&window.Notification&&Notification.permission==="granted") count("push_ok"); }catch(e){}
   if("serviceWorker" in navigator && location.protocol!=="file:") navigator.serviceWorker.register("sw.js").catch(()=>{});
   const booksReady=loadAI().then(ok=>{ if(ok&&!$("#layer").innerHTML) render(); });
+  // 12-06 レビュー: 出るのは大人の「今日の問い」だけなので、そこにいて、何も打っていないときだけ描き直す
+  loadTP().then(ok=>{ const typing=document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName); if(ok&&S.entry==="adult"&&S.adultTab==="today"&&!typing&&!$("#layer").innerHTML) render(); });
   const questionsReady=refresh();
   if(READ_DOOR) await Promise.race([Promise.all([watchReady,booksReady]),new Promise(done=>setTimeout(done,450))]);
   await questionsReady;
   // #question/<id>: 自分の問いならノート、大人として読める問いならその問いを開く（無ければ一覧のまま）
   if(PICK){ const mineQ=S.questions.find(q=>q.id===PICK&&q.mine);
     if(mineQ){ S.entry="teen"; S.teenTab="home"; }
-    else { const c=adultCards(), i=c.findIndex(x=>x.id===PICK); if(i>=0){ S.entry="adult"; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; } }
+    else { const c=adultCards(), i=c.findIndex(x=>x.id===PICK); if(i>=0){ S.entry="adult"; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; trk("question",c[i].id,c[i].theme,false); } }
     PICK=""; save(); }
   render();
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!$("#layer").innerHTML) refresh().then(render); });

@@ -73,11 +73,9 @@ test('ブラウザ（anon）から: 表は直接読めない・書けない。�
   await rejects(rpc('staff_counts($1, $2)', ['', 7]), 'not_staff');
 });
 
-test('表に、人や端末を見分ける列が無い（日・出来事・側・入口・数・施策の群だけ）', async () => {
+test('表に、人や端末を見分ける列が無い（日・出来事・側・入口・数だけ）', async () => {
   const cols = (await admin(`select column_name from information_schema.columns where table_name = 'next_counts' order by ordinal_position`)).map((r) => r.column_name);
-  assert.deepEqual(cols, ['day', 'event', 'side', 'src', 'n', 'arm']);
-  const ecols = (await admin(`select column_name from information_schema.columns where table_name = 'next_experiments' order by ordinal_position`)).map((r) => r.column_name);
-  assert.deepEqual(ecols, ['id', 'arms', 'active', 'started', 'ends'], '施策の表も、施策の名前・群・期間だけ');
+  assert.deepEqual(cols, ['day', 'event', 'side', 'src', 'n']);
 });
 
 test('+1: 同じ日・出来事・側・入口は1行にまとまる', async () => {
@@ -134,77 +132,4 @@ test('ほかの表は触らない: 数えても、問い・返事・端末の表
   const before = await one(`(select count(*) from questions)::int + (select count(*) from answers)::int + (select count(*) from app_devices)::int + (select count(*) from next_rate)::int`);
   await count('open', 'teen', 'card'); await count('reply', 'adult');
   assert.equal(await one(`(select count(*) from questions)::int + (select count(*) from answers)::int + (select count(*) from app_devices)::int + (select count(*) from next_rate)::int`), before);
-});
-
-// ---- 施策の群（2026-12-05）----
-const countArm = (e, arm, side = '', src = '') => rpc('next_count($1, $2, $3, $4)', [e, side, src, arm]);
-
-test('前の版（群の無い表）を流したあとに流しても、数は消えず、群の列と施策の表が足される', async () => {
-  const old = new PGlite();
-  await old.exec(SUPPORT);
-  for (const f of BASE) await old.exec(read(f));
-  await old.exec(LINE_STUB);
-  for (const f of NEXT) await old.exec(read(f));
-  await old.exec(read('tests/fixtures-next-counts-v1.sql'));
-  await old.exec(`insert into next_counts (day, event, side, src, n) values (current_date, 'open', 'teen', 'card', 7)`);
-  await old.exec(read('next-counts.sql')); await old.exec(read('next-counts.sql'));
-  assert.deepEqual((await old.query(`select event, side, src, arm, n from next_counts`)).rows, [{ event: 'open', side: 'teen', src: 'card', arm: '', n: 7 }]);
-  const pk = (await old.query(`select a.attname from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
-                                where c.conrelid = 'next_counts'::regclass and c.contype = 'p' order by a.attname`)).rows.map((r) => r.attname);
-  assert.deepEqual(pk, ['arm', 'day', 'event', 'side', 'src']);
-  assert.equal((await old.query(`select count(*)::int as n from pg_proc where proname = 'next_count'`)).rows[0].n, 1, '前の3つの引数の next_count は残さない');
-  await old.close();
-});
-
-test('群: 動いている施策の群だけ受ける。知らない群・止めた施策の群は、その +1 ごと捨てる', async () => {
-  await db.exec('delete from next_counts; delete from next_experiments');
-  assert.equal(await countArm('open', 'rr1:show'), false, 'まだ始めていない施策');
-  await rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'rr1', ['off', 'show'], true]);
-  assert.equal(await countArm('open', 'rr1:show', 'teen'), true);
-  assert.equal(await countArm('open', 'rr1:off', 'teen'), true);
-  assert.equal(await countArm('open', 'rr1:big'), false, '施策に無い群');
-  assert.equal(await countArm('open', "rr1:show'; --"), false);
-  assert.equal(await count('open', 'teen'), true, '群の外の数は、今までどおり');
-  const rows = await admin(`select arm, n from next_counts order by arm`);
-  assert.deepEqual(rows, [{ arm: '', n: 1 }, { arm: 'rr1:off', n: 1 }, { arm: 'rr1:show', n: 1 }]);
-  await rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'rr1', ['off', 'show'], false]);
-  assert.equal(await countArm('open', 'rr1:show'), false, '止めたら受けない');
-  assert.equal(await one(`count(*)::int from next_counts`), 3, '止めても数は消えない');
-});
-
-test('群: 上限は群ごと（群つきの +1 が、全体の数の上限を食わない）', async () => {
-  await db.exec('delete from next_counts; delete from next_experiments');
-  await rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'rr1', ['off', 'show'], true]);
-  await db.exec(`insert into next_counts (day, event, side, src, arm, n) values ((now() at time zone 'Asia/Tokyo')::date, 'open', '', '', 'rr1:show', 5000)`);
-  assert.equal(await countArm('open', 'rr1:show'), false);
-  assert.equal(await count('open'), true);
-  assert.equal(await countArm('open', 'rr1:off'), true);
-});
-
-test('施策を始める・止めるのは運営だけ。群は変えられない（変えるなら新しい名前）。だれでも読めるのは、動いている施策の名前と群だけ', async () => {
-  await db.exec('delete from next_experiments');
-  await rejects(rpc('staff_experiment($1, $2, $3, $4)', ['0'.repeat(64), 'rr1', ['off', 'show'], true]), 'not_staff');
-  await rejects(anon(`insert into next_experiments (id, arms, active) values ('x1', '{a,b}', true)`), 'permission denied');
-  await rejects(anon('select * from next_experiments'), 'permission denied');
-  assert.deepEqual(await rpc('next_experiments_on()'), []);
-  const r = await rpc('staff_experiment($1, $2, $3, $4, $5)', [TOKEN, 'rr1', ['off', 'show'], true, '2099-01-01']);
-  assert.equal(r.active, true); assert.ok(r.started); assert.equal(r.ends, '2099-01-01');
-  assert.deepEqual(await rpc('next_experiments_on()'), [{ id: 'rr1', arms: ['off', 'show'] }]);
-  await rejects(rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'rr1', ['off', 'show', 'big'], true]), 'arms_changed');
-  await rejects(rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'x2', ['ok', 'Bad Arm'], true]), 'bad_arm');
-  await rejects(rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'Bad-Id', ['a', 'b'], true]), 'check');
-  await rejects(rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'x3', ['a'], true]), 'check');
-  await db.exec(`update next_experiments set ends = (now() at time zone 'Asia/Tokyo')::date - 1 where id = 'rr1'`);
-  assert.deepEqual(await rpc('next_experiments_on()'), [], '終わりの日を過ぎたら、端末は振り分けない');
-  const started = r.started; await rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'rr1', ['off', 'show'], false]);
-  assert.equal((await rpc('staff_counts($1, $2)', [TOKEN, 1])).experiments[0].started, started, '止めても始めた日は残る');
-});
-
-test('運営が読む: 群の列と施策の一覧も返る', async () => {
-  await db.exec('delete from next_counts; delete from next_experiments');
-  await rpc('staff_experiment($1, $2, $3, $4)', [TOKEN, 'rr1', ['off', 'show'], true]);
-  await countArm('read_end', 'rr1:show', 'teen'); await count('read_end', 'teen');
-  const d = await rpc('staff_counts($1, $2)', [TOKEN, 1]);
-  assert.deepEqual(d.rows.map((r) => [r.event, r.arm, r.n]), [['read_end', '', 1], ['read_end', 'rr1:show', 1]]);
-  assert.deepEqual(d.experiments.map((e) => [e.id, e.arms, e.active]), [['rr1', ['off', 'show'], true]]);
 });
