@@ -70,6 +70,7 @@ async function walk(question, reply) {
   const result = shown(doc.querySelectorAll('.post2 > button'));
   check(result.map(el => el.id || el.dataset.fin).join() === 'doSend,keep' && !get('[data-act=fixq]'), '問いができた1枚の次の一歩は2つ');
   check(Math.abs(result[0].getBoundingClientRect().width - result[1].getBoundingClientRect().width) < 2, '投稿しない道も同じ大きさ');
+  check(get('#flowSoft').compareDocumentPosition(get('.post2')) & Node.DOCUMENT_POSITION_PRECEDING, 'もやもやでは話せるところは下のまま');
   check(result[1].getBoundingClientRect().bottom <= frame.clientHeight, '2つとも最初の1画面に入る');
   layout();
   click('[data-fin=keep]');
@@ -280,6 +281,19 @@ async function walk(question, reply) {
   await pause(80);
   const card = cards()[0];
   check(card.querySelector('.watch-next .t').textContent.length >= 70 && card.querySelector('.w-read').getBoundingClientRect().bottom <= card.querySelector('.wbody').getBoundingClientRect().bottom, '背の低い画面でも長い予告が全文を開くボタンを押し出さない');
+  // 重い気持ちから来たら、問いができた1枚のすぐ下（投稿の前）に話せるところ。1つだけ
+  await new Promise(resolve => { frame.onload = resolve; frame.src = '/?exp=rr1:show&feel=kanashii'; });
+  doc = frame.contentDocument;
+  for (let i = 0; i < 100 && !get('[data-act=landgo]'); i++) await pause(25);
+  click('[data-act=landgo]');
+  fill('[data-part="0"]', 'テスト');
+  fill('[data-part="1"]', 'うまくいかない');
+  click('[data-act=tnext]');
+  click('[data-start]');
+  check(get('#sendQ') && doc.querySelectorAll('#flowSoft').length === 1, '話せるところは1つ');
+  check(get('#crisisSlot').nextElementSibling === get('#flowSoft') && !get('#flowSoft').hidden, '重い気持ちでは、できた問いのすぐ下に話せるところ');
+  fill('#sendQ', '消えたい');
+  check(get('#crisisSlot .crisis') && get('#flowSoft').hidden, '大きいカードが出たら重ねない');
 }
 
 test('中高生が問いから入り、書く・読む・自分の問いを書く・区切る（390px）', {

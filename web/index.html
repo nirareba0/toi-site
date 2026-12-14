@@ -1093,6 +1093,9 @@ function teenFlow(){
       '<p class="warn" id="sendWarn"'+(t.warn?'':' hidden')+'>'+esc(t.warn||"")+'</p></div>'+
       (t.ans?'<p class="help" style="margin:0">'+(t.feel==="nande"?'あなたの予想':'あなたの答え')+'（届かない）　'+esc(t.ans)+'</p>':'');
     h+='<div id="crisisSlot">'+(flag?crisisCard():'')+'</div>';
+    // 重い気持ち（かなしい・ふあん・つかれた）から来たら、問いができた1枚のすぐ下にも話せるところを置く（12-14 本人「おすすめで」。強さの段を外して、強さが上がったときのきっかけが無くなったため）。
+    // id は下の flowSoft と同じにして、2つ出さない。危ない言葉で大きいカードが出たら updateCrisisSlot が隠す
+    if(LAND[t.feel]&&LAND[t.feel].heavy) h+=softLine().replace('<details','<details id="flowSoft"'+(flag?' hidden':''));
     h+='<div class="post2"><button type="button" class="btn btn-primary" data-act="dosend" id="doSend"><img src="'+F("send")+'" alt="">投稿する</button><button type="button" class="btn btn-secondary" data-fin="keep">ノートにしまう</button></div>'+
       '<p class="help">ノートは自分だけ。投稿すると、決まりと AI が確かめてから、なんでポストに載る（気になるものは運営が読む）。返事は、すぐには来ない。</p>'+
       '<button type="button" class="btn-link" data-act="tback">もどる</button>';
