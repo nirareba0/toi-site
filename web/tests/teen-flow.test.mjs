@@ -424,8 +424,9 @@ test('中高生が問いから入り、書く・読む・自分の問いを書�
     assert.equal(path.dirname(path.resolve(profile)), path.resolve(tmpdir()));
     await rm(profile, {recursive:true, force:true, maxRetries:3, retryDelay:100});
   });
-  const {stdout} = await promisify(execFile)(executable, ['--headless', '--disable-gpu', '--in-process-gpu', '--no-first-run',
-    ...(process.env.TOI_TEST_ISOLATED === '1' ? ['--no-sandbox'] : []),
+  const {stdout} = await promisify(execFile)(executable, ['--headless', '--disable-gpu', '--no-first-run',
+    // 隔てた環境（GitHub の Linux など）: 砂場なし・ソフトウェア描画（--in-process-gpu は Linux で描画の仕組みが見つからず落ちる）
+    ...(process.env.TOI_TEST_ISOLATED === '1' ? ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--in-process-gpu']),
     '--disable-background-networking', '--hide-scrollbars', '--force-prefers-reduced-motion',
     '--virtual-time-budget=12000', '--dump-dom', '--user-data-dir=' + profile,
     `http://127.0.0.1:${server.address().port}/walk`], {timeout:35000, windowsHide:true});
