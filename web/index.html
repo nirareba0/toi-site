@@ -758,6 +758,8 @@ const offlineMsg=()=>SV.error?'<p class="warn" role="status">いま、問いを�
 // 前の画面の行き先も受ける: #question/<id>（LINE・検索のページ）→ その問い／#adults → 大人／#notes（中高生のノート・答えが載った知らせ）→ 前の画面
 let PICK="";
 const ROLE={teen:"問いを出す",adult:"応える"};   // 12-02 本人「答えるは応えるに変更しておいて」
+// 見るだけの入口（#read・12-14 本人「見るだけの入口を足して」）: 開くとすぐ見る欄。書く流れ・気持ちの選択は通らない。閉じたらノート（気持ちを選ぶ画面には落とさない）
+let READ_DOOR=false;
 // 気持ちごとの入口の言葉。重い気持ち（heavy）は、入口でも話せるところを出す
 const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしいこと、あった？",heavy:1},moyamoya:{h:"もやもや、してる？"},fuan:{h:"ふあん、ある？",heavy:1},tsukare:{h:"つかれてる？",heavy:1},nande:{h:"「なんで？」が、ある？"}};
 (function(){
@@ -773,6 +775,7 @@ const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしい�
   if(h.indexOf("question/")===0){ PICK=h.slice(9); if(!e) e="adult"; }
   if(h==="staff"){ e=null; S.entry="staff"; }
   if(h==="inbox"){ e="teen"; }
+  if(h==="read"){ e=null; S.entry="teen"; S.teenTab="home"; READ_DOOR=true; }
   if(h==="notes"&&S.entry==="adult"){ S.adultTab="note"; }
   // 同じ URL を開き直しても、書きかけの流れは消さない。2回目以降の端末はノート（届いた返事が見える）から
   // 気持ちの入口（?feel=）から来たら、2回目以降の端末でも、その気持ちの流れから。書き始めた流れがあるときだけ、そちらを残す
@@ -1973,6 +1976,7 @@ document.addEventListener("toggle",e=>{ const d=e.target; if(d&&d.classList&&d.c
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#layer").innerHTML&&sheetClose) sheetClose(); });
 window.addEventListener("hashchange",()=>location.reload());
 (async function boot(){
+  if(READ_DOOR) tWatch={ids:[],i:0,seen:[],tr:[],fresh:true,loading:true};   // 問いが届いたら render が並べる
   render();
   import("./js/watch.mjs").then(m=>{ WOR=m; }).catch(()=>{});
   try{ const c=await import("./js/config.js"); API.url=c.SUPABASE_URL||""; API.key=c.SUPABASE_ANON_KEY||""; API.ok=!!(API.url&&API.key&&!/xxxxxxxx/.test(API.url)&&!/eyJ\.\.\./.test(API.key)); }catch(e){ API.ok=false; }

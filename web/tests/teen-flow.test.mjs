@@ -294,6 +294,14 @@ async function walk(question, reply) {
   check(get('#crisisSlot').nextElementSibling === get('#flowSoft') && !get('#flowSoft').hidden, '重い気持ちでは、できた問いのすぐ下に話せるところ');
   fill('#sendQ', '消えたい');
   check(get('#crisisSlot .crisis') && get('#flowSoft').hidden, '大きいカードが出たら重ねない');
+  // 見るだけの入口: 書きかけの流れがあっても、開くとすぐ見る欄。閉じたらノート（書く流れ・気持ちの選択に落とさない）
+  await new Promise(resolve => { frame.onload = resolve; frame.src = '/?exp=rr1:show#read'; });
+  doc = frame.contentDocument;
+  for (let i = 0; i < 100 && !get('#watch .wcard[data-wid]'); i++) await pause(25);
+  check(get('#watch .wcard[data-wid]') && !get('.feels') && !get('#sendQ'), '#read は開くとすぐ見る欄');
+  check(get('#bnav [data-wnav][aria-current=page]'), '#read では下のナビの「みんなの問い」が光る');
+  click('#watch [data-act=twClose]');
+  check(!get('#watch') && !get('.feels') && !get('#sendQ') && get('#bnav [data-tab=home][aria-current=page]'), '見る欄を閉じたらノートへ');
 }
 
 test('中高生が問いから入り、書く・読む・自分の問いを書く・区切る（390px）', {
