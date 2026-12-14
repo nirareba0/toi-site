@@ -27,6 +27,9 @@ jobs:
         with:
           node-version: '22'
       - name: ドメインロジックのテスト
+        # 画面を歩くテストは Chrome を使う。GitHub の Linux では砂場（sandbox）で起動できないので、テストの切り替えで外す（12-14）
+        env:
+          TOI_TEST_ISOLATED: '1'
         run: node --test web/tests/
 
   deploy:
