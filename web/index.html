@@ -937,15 +937,16 @@ function questionLine(text){
   }
   return esc(text);
 }
-function teenOpening(watch=false){
+// toWatch: 気持ちの入口（LINE などから ?feel= で来た最初の画面・気持ちを選ぶ画面）の札。押すと1問ずつ見る欄（みんなの問い）に入る（12-17 本人「LINEから最初に遷移した画面のみんなのなんでがショート動画風のに繋がっていない」）
+function teenOpening(watch=false,toWatch=false){
   const q=watch?watchLead():openingQ();
   if(!q) return "";
   if(watch&&watchClosed) return '<button type="button" class="teen-opening w-closed" data-act="twatch" data-wfirst="'+q.id+'">'+landscape("lake",true)+'<span>みんなの問い</span><span class="go">また見る →</span></button>';
-  const action=watch?'data-act="twatch" data-wfirst="'+q.id+'"':'data-next="'+q.id+'" data-nkind="teen" data-nfrom="home"';
+  const action=(watch||toWatch)?'data-act="twatch" data-wfirst="'+q.id+'"':'data-next="'+q.id+'" data-nkind="teen" data-nfrom="home"';
   const from=watch&&waitingQuestion(), r=q.replies.find(r=>r.status==="live");
   const lead=from?'ほかの人の問い':'みんなの「なんで？」';
   const why=from?bridge(from,q):"";
-  const label=grew(q)?'新しい返事を読む':watch?'ただ見る':r?'返事を読む':'この問いを読む';
+  const label=grew(q)?'新しい返事を読む':watch?'ただ見る':toWatch?'みんなの問いを見る':r?'返事を読む':'この問いを読む';
   return '<button type="button" class="paper teen-opening '+posterStyle(q).tone+'" '+action+'>'+sky(0)+'<span class="eyebrow">'+lead+'</span>'+
     (why?'<span class="link-why">'+esc(why)+'</span>':'')+'<strong>'+questionLine(q.text)+'</strong>'+
     '<span class="open-foot"><span>'+(r?esc(r.from)+'の返事あり':'')+'</span><span class="go">'+label+' →</span></span></button>';
@@ -1027,11 +1028,11 @@ function teenFlow(){
   // 気持ちの入口から来た1枚目。まだ何も選んでいない・書いていないときだけ
   const L=t.land&&fe?LAND[t.feel]:null;
   if(L&&!t.before&&!t.q.trim()&&t.step===4)
-    return teenOpening()+'<section class="feel-land" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'"><img src="'+fe.img+'" alt=""><h2 id="stepTitle" tabindex="-1">'+L.h+'</h2>'+
+    return teenOpening(false,true)+'<section class="feel-land" style="--fc:'+(FCOL[t.feel]||"var(--apricot)")+'"><img src="'+fe.img+'" alt=""><h2 id="stepTitle" tabindex="-1">'+L.h+'</h2>'+
       '<p class="facts">3分・名前はいらない・届けるかは自分で決める</p><button type="button" class="btn btn-primary" data-act="landgo">ここから問いを書く</button></section>'+
       (L.heavy?softLine():'');
   if(t.step===1){
-    h=teenOpening()+'<h2 class="stephead" id="stepTitle" tabindex="-1">いま、どんな気持ち？</h2><p class="lead-in">選んだら、すぐ書ける。名前はいらない。</p>';
+    h=teenOpening(false,true)+'<h2 class="stephead" id="stepTitle" tabindex="-1">いま、どんな気持ち？</h2><p class="lead-in">選んだら、すぐ書ける。名前はいらない。</p>';
     h+='<div class="feels" role="group" aria-label="気持ち">'+FEEL_KEYS.map(k=>'<button type="button" class="feel" data-feel="'+k+'"><img src="'+FEELS[k].img+'" alt=""><span>'+FEELS[k].name+'</span><small>'+FEELS[k].sub+'</small></button>').join("")+'</div>';
     h+='<details class="why"><summary>なんでこれやるの？</summary>気持ちに名前をつけると、少し落ちつくことがあります。</details>';
     h+='<button type="button" class="btn btn-secondary" data-act="firstDone">きょうはここまで</button>';
@@ -2004,7 +2005,7 @@ document.addEventListener("click",e=>{
   if(act==="readDone"){ count("stop"); tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
   // 下のナビ「みんなの問い」から: もう見る欄にいるなら並べ直さない（開いて読んでいたら、見ていた札へもどる）。入るときは、ノートの先頭の札と同じ問いから（読んだ問いを先頭に出さない）
   if(act==="twatch"&&t.dataset.wnav&&tWatch&&!teenEnd){ if(tBrowse){ tBrowse=null; render(); window.scrollTo(0,0); } return; }
-  if(act==="twatch"){ watchClosed=false; teenEnd=null; tBrowse=null; tWatch=watchStart(t.dataset.wfirst||watchLead()?.id); render(); window.scrollTo(0,0); }
+  if(act==="twatch"){ if(S.teenTab==="feel"){ grabTeen(); S.teenTab="home"; save(); } watchClosed=false; teenEnd=null; tBrowse=null; tWatch=watchStart(t.dataset.wfirst||watchLead()?.id); render(); window.scrollTo(0,0); }
   if(act==="twHelp"){ openSheet(crisisCard(),"つらいときの相談先",()=>{ closeSheet(); $(".w-support")?.focus({preventScroll:true}); }); }
   if(act==="twClose"){ if(t.dataset.wend) count("stop"); watchClosed=true; tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
   if(act==="twPrev"||act==="twNext") watchTurn(act==="twPrev"?-1:1);
