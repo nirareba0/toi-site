@@ -380,6 +380,8 @@ select{font:inherit;color:var(--body);background:var(--white);border:1px solid v
 .sheet-top .btn-link{min-height:44px;padding:8px 10px}
 /* 終わりの1画面 */
 .endcard{display:flex;flex-direction:column;gap:12px;text-align:left}
+.endcard .end-doors{display:flex;flex-direction:column;gap:10px;margin:4px 0}
+.endcard .end-doors .btn{width:100%;min-height:56px;font-size:1.05rem}
 .endcard .stamp-got{display:flex;align-items:center;gap:10px}
 .endcard .stamp-got img{width:56px;height:56px}
 .revisit{background:var(--white);border:1.5px solid var(--border);border-radius:var(--r-card);padding:14px;display:flex;flex-direction:column;gap:6px}
@@ -878,6 +880,9 @@ function teenEndView(){
     e.nextId=next?.q.id||null; e.nextWhy=next?.why;
   }
   const q=pool.find(q=>q.id===e.nextId);
+  // 書き終えた所の大きい2つ（12-17 本人「モヤモヤについてかいた後にその画面にいけるか他のモヤモヤを投函するとかのボタンにしたい」）: みんなの問い（見る欄）へ／もう1つ書く
+  h+='<div class="end-doors"><button type="button" class="btn btn-primary" data-act="twatch"'+(q?' data-wfirst="'+q.id+'"':'')+'>みんなの問いを見る →</button>'+
+     '<button type="button" class="btn btn-secondary" data-act="endAgain">'+(e.kind==="sent"?'別のモヤモヤも投函する':'別のモヤモヤも書く')+'</button></div>';
   if(q){
     const replies=q.replies.filter(r=>r.status==="live");
     const second=replies.find(r=>r.from!==replies[0].from)||replies[1];
@@ -1983,6 +1988,7 @@ document.addEventListener("click",e=>{
   if(act==="firstDone"){ count("stop"); dropFlow(); }
   if(act==="endNote"){ teenEnd=null; render(); const n=$("#noteSec"); if(n) n.scrollIntoView(); }
   if(act==="endHome"){ count("stop"); teenEnd=null; render(); window.scrollTo(0,0); }
+  if(act==="endAgain"){ teenEnd=null; tBrowse=null; tWatch=null; S.entry="teen"; S.teenTab="feel"; S.tf=newTf(); save(); render(); window.scrollTo(0,0); }
   // もう1つ考える: 流し直さず、次の問いを止めた札で出す（並べる形なら一覧へ）
   if(act==="endMore"){ aRun.end=null; aRun.prev=null; aRun.seen=0; aRun.paused=false; S.adultTab="today"; save(); if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why=RM?"rm":"manual"; } render(); window.scrollTo(0,0); }
   if(act==="endDone"){ count("stop"); aRun.end=null; if(S.adultMode==="list"){ aRun.stopped=false; aRun.why=""; } else { aRun.stopped=true; aRun.why="stop"; } S.adultTab="note"; save(); render(); window.scrollTo(0,0); }
