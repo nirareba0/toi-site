@@ -232,6 +232,7 @@ body{margin:0}
 .env-f{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:var(--fs-14)}
 .env .from{color:var(--body)}
 .env .go{font-family:var(--heading);font-weight:700;color:var(--blue)}
+.env:not(.opened) .go{background:var(--blue);color:var(--white);border-radius:var(--r-pill);padding:4px 14px}
 .env .thx{flex:none;width:36px;height:36px}
 
 .qcard{padding:22px 18px 16px}
@@ -885,7 +886,7 @@ function teenEndView(){
   h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.kind==="sent"?'問いをポストに入れた。':'きょうの問い、ノートにしまった。')+'</h2><p class="bigq">'+esc(e.q)+'</p>'+(e.ans?'<p class="help" style="margin:0">そのときの答え: '+esc(e.ans)+'</p>':'');
   if(e.kind==="sent"){
     // 1画面目に次の問いが入るように、待ち方は1行に。ホーム画面と知らせの案内は畳んで下へ（12-04）
-    h+='<p class="help" style="margin:0"><b>確かめてから載る。返事は、何日もかかる。</b>来たら、この端末の「ノート」に封筒が届く。見に来なくてもいい。</p>';
+    h+='<p class="help" style="margin:0"><b>確かめてから載る。返事は、大人が考えて書くので何日もかかる。</b>来たら、この端末の「ノート」に封筒が届く。見に来なくてもいい。</p>';
   }
   // 先に書き終えても、読み込みが終われば同じ画面に出す。選んだ問いは描き直しで入れ替えない。
   const pool=tbCards();
@@ -952,7 +953,7 @@ function questionLine(text){
   return esc(text);
 }
 // toWatch: 気持ちの入口（LINE などから ?feel= で来た最初の画面・気持ちを選ぶ画面）の札。押すと1問ずつ見る欄（みんなの問い）に入る（12-17 本人「LINEから最初に遷移した画面のみんなのなんでがショート動画風のに繋がっていない」）
-function teenOpening(watch=false,toWatch=false){
+function teenOpening(watch=false,toWatch=false,quiet=toWatch){
   const q=watch?watchLead():openingQ();
   if(!q) return "";
   if(watch&&watchClosed) return '<button type="button" class="teen-opening w-closed" data-act="twatch" data-wfirst="'+q.id+'">'+landscape("lake",true)+'<span>みんなの問い</span><span class="go">見る →</span></button>';
@@ -961,7 +962,7 @@ function teenOpening(watch=false,toWatch=false){
   const lead=from?'ほかの人の問い':'みんなの「なんで？」';
   const why=from?bridge(from,q):"";
   const label=grew(q)?'新しい返事を読む':watch||toWatch?'みんなの問いを見る':r?'返事を読む':'この問いを読む';
-  return '<button type="button" class="paper teen-opening '+posterStyle(q).tone+(toWatch?' side':'')+'" '+action+'>'+sky(0)+'<span class="eyebrow">'+lead+'</span>'+
+  return '<button type="button" class="paper teen-opening '+posterStyle(q).tone+(quiet?' side':'')+'" '+action+'>'+sky(0)+'<span class="eyebrow">'+lead+'</span>'+
     (why?'<span class="link-why">'+esc(why)+'</span>':'')+'<strong>'+questionLine(q.text)+'</strong>'+
     '<span class="open-foot"><span>'+(r?esc(r.from)+'の返事あり':'')+'</span><span class="go">'+label+' →</span></span></button>';
 }
@@ -974,13 +975,13 @@ function teenHome(){
   envs.sort((a,b)=>(a.r.opened?1:0)-(b.r.opened?1:0));   // まだひらいていない返事を先に
   const unopened=envs.some(e=>!e.r.opened);
   const rv=S.teenNotes.slice().reverse().find(n=>!n.flag&&!n.noRevisit&&!n.again&&n.ans&&n.ts<dayStart(Date.now()));
-  let h="";
+  let h="", memoFor="";
   if(S.teenNotes.some(n=>n.flag)) h+=softLine();
   // ひらいていない封筒があるときは、封筒を先に（前の問いの札は封筒の下へ）
   const rvH=rv?'<div class="revisit"><span class="eyebrow">'+ago(rv)+'の自分の問い</span><span class="t">'+esc(rv.q)+'</span><span class="help" style="margin:0">前の答え: '+esc(rv.ans)+'</span><div class="row"><button type="button" class="btn btn-primary" data-again="'+rv.id+'">いまの答えを書く</button><button type="button" class="btn-link" data-norv="'+rv.id+'">もういい</button></div></div>':'';
   if(unopened) h+=envSec();
   h+=mineSec();
-  h+=teenOpening(true);
+  h+=teenOpening(true,false,unopened);
   h+='<button type="button" class="choice" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><b>気持ちから「なんで？」を書く</b></button>';
   if(!unopened) h+=rvH;
   if(envs.length&&!unopened) h+=envSec();
@@ -991,13 +992,14 @@ function teenHome(){
       '<span class="art"><img src="'+F(r.opened?"env_open":"env_closed")+'" alt=""></span><span class="env-b"><span class="help">あなたの問い</span><b class="env-q">'+esc(q.text)+'</b><span class="env-f"><span class="from">'+esc(r.from)+'の返事</span><span class="go">'+(r.opened?'もう一度読む':'ひらく')+' →</span></span></span>'+
       (r.thanked?'<img class="thx" src="'+ICONS[r.thanked].src+'" alt="お礼を送りました">':'')+'</button>').join("")+'</div></section>';
   }
-  h+='<section class="sec" id="noteSec"><h2>じぶんノート</h2><p class="help">この端末だけに保存されます。消えることがあります。</p><details class="why"><summary>どんなとき？</summary>ブラウザの設定や、しばらく開かないことで消える場合があります。</details>';
+  h+='<section class="sec" id="noteSec"><h2>じぶんノート</h2><p class="help">この端末の中だけに残る。ブラウザの設定や、しばらく開かないことで消えることがある。</p>'+
+    (memoFor?'<button type="button" class="btn-link" style="align-self:flex-start" data-waitmemo="'+esc(memoFor)+'">待っている今の気持ちをメモする</button>':'');
   if(S.teenNotes.length){
     const above=n=>n.sent&&n.ans&&mine.some(q=>q.text===n.q);
     h+='<div class="list">'+S.teenNotes.slice().reverse().map(n=>
       '<div class="card note-item"><img src="'+FS(n.feel)+'" alt="'+FEELS[n.feel].name+'"><div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:4px">'+
       '<span class="meta"><span>'+esc(ago(n))+'</span>'+(n.before>0&&n.after>0?'<span class="pill tag">'+FEELS[n.feel].name+'　'+LEVELS[n.before-1]+' → '+LEVELS[n.after-1]+'</span>':'')+(n.sent&&!above(n)?'<span class="pill wait">届けた</span>':'')+'</span>'+
-      '<span class="t">'+(above(n)?'<span class="help" style="margin:0;display:block">届けた問いの、そのときの自分の答え</span>'+esc(n.ans):n.read?'<span class="help" style="margin:0;display:block">読んだ問い</span>'+esc(n.read):esc(n.q))+'</span>'+(n.ans&&!(above(n)&&!n.again)?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
+      '<span class="t">'+(above(n)?'<span class="help" style="margin:0;display:block">「'+esc(head({text:n.q},9))+'」への自分の答え</span>'+esc(n.ans):n.read?'<span class="help" style="margin:0;display:block">読んだ問い</span>'+esc(n.read):esc(n.q))+'</span>'+(n.ans&&!(above(n)&&!n.again)?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
       '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
   h+='</section>';
@@ -1006,7 +1008,8 @@ function teenHome(){
   // 最初の1画面の上に、細い帯で置く（問いは1行・新しい順に2つまで・残りはたたむ）。載せない理由と相談先は、切らずにそのまま出す。自分の問いの数・返事の数は出さない
   function mineRow(q){ const st=q.status==="live"?"waiting":q.status;
     const waiting=st==="waiting"&&SV.mineReady&&!SV.error&&SV.mine.questions.some(m=>m.id===q.id&&m.status==="live"&&Array.isArray(m.answers)&&!m.answers.length);
-    const memo=waiting?'<button type="button" class="btn-link" data-waitmemo="'+esc(q.id)+'">今の気持ちをメモする</button>':'';
+    if(waiting&&!memoFor) memoFor=q.id;
+    const memo=waiting?'<span class="help">返事が来たら、ここに封筒が届く。</span>':'';
     return '<div class="mine-row"><span class="meta"><span class="eyebrow">届けた問い</span>'+statusPill(st)+'</span><span class="t">'+esc(q.text)+'</span>'+memo+
       (st==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>':'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>'; }
   function mineSec(){ if(!mine.length) return '';
@@ -1099,7 +1102,7 @@ function teenFlow(){
     // id は下の flowSoft と同じにして、2つ出さない。危ない言葉で大きいカードが出たら updateCrisisSlot が隠す
     if(LAND[t.feel]&&LAND[t.feel].heavy) h+=softLine().replace('<details','<details id="flowSoft"'+(flag?' hidden':''));
     h+='<div class="post2"><button type="button" class="btn btn-primary" data-act="dosend" id="doSend"><img src="'+F("send")+'" alt="">投稿する</button><button type="button" class="btn btn-secondary" data-fin="keep">ノートにしまう</button></div>'+
-      '<p class="help">ノートは自分だけ。投稿すると、決まりと AI が確かめてから載る。気になるものは運営も読む。返事は、すぐには来ない。</p>';
+      '<p class="help">ノートは自分だけ。投稿すると、名前や連絡先などが入っていないかを、決まりと AI が確かめてから載る。気になるものは運営も読む。</p>';
   }
   // 流れのどの段でも、相談先への道を1つ残す。大きいカードが出ている間は隠しておき、言葉を直してカードが下がったら出す（updateCrisisSlot が切り替える）
   if(h.indexOf('id="flowSoft"')<0) h+=softLine().replace('<details','<details id="flowSoft"'+(h.indexOf('class="crisis"')<0?'':' hidden'));
@@ -1800,7 +1803,7 @@ function thinkFlow(qid,direct){
   function draw(){
     let h='<p class="quote">'+esc(q.text)+'</p>';
     if(af.step===1){
-      h+='<div class="prompt"><label for="m1">最初に思ったこと</label><textarea class="box" id="m1">'+esc(af.first)+'</textarea></div>'+
+      h+='<div class="prompt"><label for="m1">最初に思ったこと</label><textarea class="box" id="m1" placeholder="どれか1つだけでもいい">'+esc(af.first)+'</textarea></div>'+
          '<div class="prompt"><label for="m2">思い出した、自分の出来事</label><textarea class="box" id="m2">'+esc(af.memory)+'</textarea></div>'+
          '<div class="prompt"><label for="m3">まだ迷うところ・分からないところ</label><textarea class="box" id="m3">'+esc(af.doubt)+'</textarea></div>'+
          '<div class="row"><button type="button" class="btn btn-primary" id="toStep2">届ける言葉を選ぶ</button><button type="button" class="btn btn-secondary" id="memoOnly">メモだけ残す</button><button type="button" class="btn-link" id="closeSheet">やめる</button></div>';
@@ -1921,7 +1924,7 @@ function openLetter(qid,rid){
     '<div class="paper letter"><label>'+esc(r.from)+'より</label><div class="body">'+esc(r.text)+'</div></div>'+
     '<p class="help">これは答えではなく、ひとりの人の考え。</p>'+
     '<div class="prompt"><label for="ownLetter">読んで、自分はどう思った？（自分だけ・ノートに残る）</label><textarea class="box" id="ownLetter" maxlength="160"></textarea></div>'+
-    '<div id="thxArea">'+(r.thanked?thanked():r.thankable===false?'<p class="help">この返事に、お礼の絵は送れない。思ったことは、上に書けばノートに残る。</p>':'<h3 class="h3">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
+    '<div id="thxArea">'+(r.thanked?thanked():r.thankable===false?'':'<h3 class="h3">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
       '<div class="row"><button type="button" class="btn btn-primary" id="sendThanks"'+(pick?'':' disabled')+'>お礼を送る</button></div><p class="help">ことばは付けられません。だれが送ったかは相手に分かりません。</p>')+'</div>'+
     '<div class="row"><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button><button type="button" class="btn-link" id="reportSheet">運営に知らせる</button></div>'+softLine(),"あなたへの返事",leave);
   document.querySelectorAll("[data-sticker]").forEach(b=>b.onclick=()=>{ pick=b.dataset.sticker; document.querySelectorAll("[data-sticker]").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); const s=$("#sendThanks"); if(s){ s.disabled=false; s.scrollIntoView({block:"nearest",behavior:RM?"auto":"smooth"}); } });
