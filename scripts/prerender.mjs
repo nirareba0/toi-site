@@ -81,7 +81,7 @@ ${body}
     <div class="footer-container">
       <div class="footer-meta">
         <p class="footer-facility">なんでポスト｜運営 たいど（山梨県韮崎市）</p>
-        <p class="footer-sub">中高生が問いを書き、スタッフや地域の大人が返事を書く。館内の紙の問いコーナーと、このサイトは同じ問いコーナーです。</p>
+        <p class="footer-sub">中高生が問いを書き、スタッフや地域の大人が返事を書く。館内の紙の「問いコーナー」に届いた問いも、ここに並びます。</p>
       </div>
       <div class="footer-links">
         <a href="${SITE}q/" class="footer-link">問いの一覧</a>
@@ -116,7 +116,7 @@ ${as.length ? as.map(a => `    <section class="static-answer">
       ${paras(a.body)}
     </section>`).join('\n') : '    <p>まだ返事はありません。</p>'}
 ${ep ? `    <p>この問いは、ラジオの問いコーナーでも取り上げました：<a href="${esc(ep.url)}">${esc(ep.title)}</a></p>\n` : ''}    <div class="static-actions">
-      <a class="btn btn-primary" href="${SITE}#question/${esc(q.id)}">問いコーナーでこの問いを見る</a>
+      <a class="btn btn-primary" href="${SITE}#question/${esc(q.id)}">なんでポストでこの問いを読む</a>
       <a class="btn btn-secondary" href="${SITE}#ask">自分も問いを書く</a>
       <a class="btn btn-secondary" href="${SITE}q/">ほかの問いを見る</a>
     </div>`

@@ -28,7 +28,7 @@
 // 新しい画面に無いもの（今日の問い・知らせの登録と番号・アプリの案内・受け取りの控え）は、前の画面（classic.html）へ送る
 (function(){
   var h=(location.hash||"").slice(1);
-  if(["today","notify","app","receipt"].indexOf(h)>=0) location.replace("classic.html"+location.search+location.hash);
+  if(["today","notify","app","receipt","about","why"].indexOf(h)>=0) location.replace("classic.html"+location.search+location.hash);
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -588,7 +588,7 @@ function fillNew(s){ s.adultSaved=s.adultSaved||[]; s.homeHint=s.homeHint||{}; s
   if(!s.listDefault){ s.adultMode="list"; s.listDefault=true; } s.thanksSeen=s.thanksSeen==null?(s.adultThanks||[]).length:s.thanksSeen;
   (s.teenNotes||[]).forEach(n=>{ if(!n.ts){ const m=/^(\d+)日前$/.exec(n.date||""); n.ts=Date.now()-(m?+m[1]:0)*864e5; } }); s.metrics=s.metrics||{teenFirst:false,adultFirst:false,src:"",log:[]};
   s.metrics.flow=Object.assign({shown:0,backs:0,stops:0,think:0,thinkAfterBack:0,saves:0,picks:0,thinkList:0},s.metrics.flow||{});
-  s.opened=s.opened||{}; s.acks=s.acks||{}; s.adultMode="list"; if(s.adultTab==="read") s.adultTab="today"; s.questions=[]; s.adultThanks=[]; return s; }
+  s.opened=s.opened||{}; s.acks=s.acks||{}; s.thoughts=s.thoughts||{}; s.adultMode="list"; if(s.adultTab==="read") s.adultTab="today"; s.questions=[]; s.adultThanks=[]; return s; }
 fillNew(S);
 // 以前の「強さ」「何があった？」の途中からも、同じ気持ちの問いの欄へ。
 if(S.tf.step===2||S.tf.step===3) S.tf.step=S.tf.feel?4:1;
@@ -753,11 +753,15 @@ const LAND={iraira:{h:"いらいら、してる？"},kanashii:{h:"かなしい�
   const h=(location.hash||"").replace("#","");
   if(!e && h){ const m=h.split("-"); if(["teen","adult"].includes(m[0])){ e=m[0]; if(e==="teen"&&m[1]==="nande") feel="nande"; if(e==="adult"&&ADULT_TYPES[m[1]]) t=m[1]; } }
   if(p.get("src")) S.metrics.src=p.get("src");
+  if(S.readFrom){ S.entry=S.readFrom; delete S.readFrom; }   // 応える側から問いを読みに来て、そのまま閉じていた端末は、応える側から
   // #notes（自分の答えが載った・反応・ほかの返事の知らせ）: 答える側で返事を出したことがある端末は、いま問いを出す側にいても答える側のノートへ（2026-12-02 だれでも両方の側に入れる＝B）
   if(h==="notes"&&S.entry!=="adult"&&(S.metrics.adultFirst||S.adultFirst)){ S.entry="adult"; }
   if(h==="notes"&&S.entry!=="adult"){ location.replace("classic.html#notes"); return; }
   if(h==="adults") e="adult";
-  if(h.indexOf("question/")===0){ PICK=h.slice(9); if(!e) e="adult"; }
+  // #question/<id>（検索のページ・LINE の知らせ）: 読む画面で開く。応える側を使っている端末と ?e=adult は、応える側（開くところは boot）
+  if(h.indexOf("question/")===0){ PICK=h.slice(9); if(!e&&S.entry==="adult") e="adult"; else if(!e){ S.entry="teen"; S.teenTab="home"; } }
+  // #ask（検索のページの「問いを書く」）: どの端末でも書く画面。書きかけがあれば、その続き
+  if(h==="ask"){ e=null; S.entry="teen"; if(S.teenTab!=="feel"||!S.tf.feel){ S.teenTab="feel"; S.tf=newTf(); } }
   if(h==="staff"){ e=null; S.entry="staff"; }
   if(h==="inbox"){ e="teen"; }
   if(h==="read"){ e=null; S.entry="teen"; S.teenTab="home"; READ_DOOR=true; }
@@ -802,13 +806,16 @@ let navGuard=false, navIgnore=false, navT=0;
 const adultPick=()=>S.entry==="adult"&&S.adultTab==="today"&&S.adultMode==="list"&&aRun.why==="pick"&&!aRun.end;
 // 中高生の入力: 画面に「もどる」があるときだけ、戻るで1段もどす
 const teenBack=()=>S.entry==="teen"&&S.teenTab==="feel"?$('#app [data-act="tback"]'):null;
-function navDeeper(){ return !!$("#layer").innerHTML||adultPick()||!!teenBack(); }
+// 読む画面・見る欄も1段。リンクで直接その問いを開いたときだけは積まない（戻るで、もといた検索や LINE へ帰れるように）
+const watchBack=()=>S.entry==="teen"&&S.teenTab!=="feel"&&!teenEnd&&!!tWatch&&!(tWatch.landed&&(!tBrowse||tBrowse.pin===tWatch.landed));
+function navDeeper(){ return !!$("#layer").innerHTML||adultPick()||!!teenBack()||watchBack(); }
 function syncNav(){ clearTimeout(navT); navT=setTimeout(()=>{ try{ const d=navDeeper();
   if(d&&!navGuard){ history.pushState({np:1},""); navGuard=true; }
   else if(!d&&navGuard){ navGuard=false; navIgnore=true; history.back(); } }catch(e){} },0); }
 window.addEventListener("popstate",()=>{ if(navIgnore){ navIgnore=false; return; } if(!navGuard) return; navGuard=false;
   if($("#layer").innerHTML&&sheetClose) sheetClose();
   else if(adultPick()){ aRun.stopped=false; aRun.why=""; render(); }
+  else if(watchBack()){ if(tBrowse) closeRead(); else leaveWatch(); }
   else { const b=teenBack(); if(b) b.click(); }
   syncNav(); });
 
@@ -848,7 +855,6 @@ function render(){
      (S.entry==="adult"?'<p><button type="button" class="btn-link" data-role="teen">問いを出す側へ（気持ちを「なんで？」にする画面）</button></p>':'')+STAFFLINK+'</footer>';
   if(!watching) h=offlineMsg()+h;
   $("#app").innerHTML=h; renderNav(); lastRender=Date.now(); armTick(); syncNav(); if(watching) watchMount(); armReads();
-  const editor=$("#app .watch-editor"); if(editor) wireOwnEditor(editor,tBrowse.pin,true);
   if(teenPosting&&inFlow){
     document.querySelectorAll("#app button,#sendQ,#roleSlot button").forEach(el=>{ el.disabled=true; });
     const d=$("#doSend"); if(d) d.textContent="投稿中…";
@@ -993,12 +999,15 @@ function teenHome(){
   }
   h+='<section class="sec" id="noteSec"><h2>じぶんノート</h2><p class="help">この端末の中だけに残る。ブラウザの設定や、しばらく開かないことで消えることがある。</p>';
   if(S.teenNotes.length){
+    // 投稿できるのは、まだ届けていない自分の問いだけ（読んだ問い・待っている気持ちのメモは、自分の問いではない）
+    const canSend=n=>SV.mineReady&&!n.sent&&!n.read&&!n.flag&&n.q!=="みんなの問いを読んで"&&!S.questions.some(q=>q.text===n.q);
+    const readOf=n=>n.read&&tbCards().find(q=>n.qid?q.id===n.qid:q.text===n.read)?.id||"";
     const above=n=>n.sent&&n.ans&&mine.some(q=>q.text===n.q);
     h+='<div class="list">'+S.teenNotes.slice().reverse().map(n=>
       '<div class="card note-item"><img src="'+FS(n.feel)+'" alt="'+FEELS[n.feel].name+'"><div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:4px">'+
       '<span class="meta"><span>'+esc(ago(n))+'</span>'+(n.before>0&&n.after>0?'<span class="pill tag">'+FEELS[n.feel].name+'　'+LEVELS[n.before-1]+' → '+LEVELS[n.after-1]+'</span>':'')+(n.sent&&!above(n)?'<span class="pill wait">届けた</span>':'')+'</span>'+
       '<span class="t">'+(above(n)?'<span class="help" style="margin:0;display:block">「'+esc(head({text:n.q},9))+'」への自分の答え</span>'+esc(n.ans):n.read?'<span class="help" style="margin:0;display:block">読んだ問い</span>'+esc(n.read):esc(n.q))+'</span>'+(n.ans&&!(above(n)&&!n.again)?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
-      '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'">消す</button></span></div></div>').join("")+'</div>';
+      '<span class="note-do">'+(canSend(n)?'<button type="button" class="btn-link" data-sendnote="'+n.id+'">この問いを投稿する</button>':readOf(n)?'<button type="button" class="btn-link" data-openq="'+readOf(n)+'">この問いをひらく</button>':'')+'<button type="button" class="btn-link" data-delnote="'+n.id+'">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
   if(memoFor) h+='<button type="button" class="btn-link" style="align-self:flex-start" data-waitmemo="'+esc(memoFor)+'">待っている今の気持ちをメモする</button>';
   h+='</section>';
@@ -1010,11 +1019,11 @@ function teenHome(){
     if(waiting&&!memoFor) memoFor=q.id;
     const memo=waiting?'<span class="help">返事が来たら、ここに封筒が届く。</span>':'';
     return '<div class="mine-row"><span class="meta"><span class="eyebrow">届けた問い</span>'+statusPill(st)+'</span><span class="t">'+esc(q.text)+'</span>'+memo+
-      (st==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>':'言葉を直して届けるときは、「気持ちから」でもう一度。</span>'):'')+'</div>'; }
+      (st==="held"?'<span class="help" style="margin:0">'+esc(q.holdFrom||"運営から")+': '+esc(q.holdWhy||"載せない理由は、運営が選んでいるところ")+'。'+((q.holdCode==="agy:harm"||q.holdCode==="support")?'みんなには載せず、運営が読みます。</span>':'言葉を直せば、もう一度出せます。</span><button type="button" class="btn btn-secondary" data-resend="'+q.id+'">直して出す</button>'):'')+'</div>'; }
   function mineSec(){ if(!mine.length) return '';
     const at=new Map(SV.mine.questions.map((q,i)=>[q.id,i]));
     // 返事が届いた問いは、上の封筒（届いた返事）だけに出す。同じ問いを2か所に出さない
-    const sent=mine.filter(q=>q.status!=="live"||!q.replies.some(r=>r.status==="live")).sort((a,b)=>(at.has(a.id)?at.get(a.id):1e9)-(at.has(b.id)?at.get(b.id):1e9));
+    const sent=mine.filter(q=>!(q.status==="held"&&S.resent?.[q.id])).filter(q=>q.status!=="live"||!q.replies.some(r=>r.status==="live")).sort((a,b)=>(at.has(a.id)?at.get(a.id):1e9)-(at.has(b.id)?at.get(b.id):1e9));
     if(!sent.length) return '';
     const top=sent.slice(0,2), rest=sent.slice(2);
 
@@ -1143,7 +1152,11 @@ function finishTeen(kind){
   const t=S.tf;
   const flag=shows(t.q+" "+t.ans);
   const note={id:uid("n"),date:"きょう",ts:Date.now(),feel:t.feel,before:t.feel==="nande"?0:t.before,after:t.feel==="nande"?0:t.after,q:t.q,ans:t.ans,own:"",sent:kind==="sent",flag};
-  S.teenNotes.push(note);
+  // ノートから投稿した・直して出したときは、同じノートを書き換える（2つにしない）
+  const old=t.noteId&&S.teenNotes.find(n=>n.id===t.noteId);
+  if(old) Object.assign(old,{q:t.q,ans:t.ans,flag,sent:old.sent||note.sent}); else S.teenNotes.push(note);
+  if(kind==="sent"&&t.heldId) (S.resent=S.resent||{})[t.heldId]=true;
+  if(readingDraft?.flow===t) delete S.thoughts[readingDraft.id];
   markDone(t);
   S.tf=newTf(); S.teenTab="home"; save();
   if(kind==="read"){ render(); openReading(note.id,note.feel); toast("ノートにしまいました"); return; }
@@ -1314,9 +1327,10 @@ function teenWatchView(){
       ${watchTitle(q)}
       <div class="wbody">
         ${watchPreview(q)}
-        <button type="button" class="w-read" data-next="${q.id}" data-nkind="teen" data-nfrom="watch">
+        <div class="w-two"><button type="button" class="w-read" data-next="${q.id}" data-nkind="teen" data-nfrom="watch">
           ${NAV_ICON.mail}${label}<span aria-hidden="true">→</span>
         </button>
+        ${thinkBtn(q)}</div>
       </div>
       ${shows(q.text)||q.replies.some(r=>r.status==="live"&&shows(r.text))?crisisCard():''}
       <div class="w-actions">${watchNext(q)}${watchStop}</div>${watchPhone}
@@ -1334,6 +1348,29 @@ function watchBooks(ai){
       ${x.scene?`<details class="aiv-more"><summary>どんな場面の言葉？（AI）</summary>${esc(x.scene)}</details>`:''}
     </article>`).join("")}</section>`;
 }
+// 読んでいて考えたくなったら、どこからでも1押し（12-23 本人「考えたくなったら考えるボタンがなかったり」）。書いてから、残す・問いにする・返事にするを選ぶ
+const thinkBtn=q=>`<button type="button" class="w-think" data-tbown="${q.id}">${hasThought(q.id)?'考えの続き':'考えてみる'}</button>`;
+const hasThought=id=>!!(S.thoughts[id]||"").trim();
+// 1つの問いを読む画面を開く。back: 閉じたら戻る所（note＝じぶんノート・adult＝応える側）。無ければ「みんなの問い」の札
+function openQ(id,back=""){
+  const q=tbCards().find(x=>x.id===id); if(!q) return false;
+  if(S.entry==="adult"){ S.readFrom="adult"; back="adult"; aRun.end=null; }
+  if(S.teenTab==="feel") grabTeen();
+  S.entry="teen"; S.teenTab="home"; teenEnd=null; watchClosed=false;
+  tWatch=watchStart(id); tWatch.back=back;
+  tBrowse={genre:"",seed:0,recent:[],open:[id],pin:id};
+  trk("question",q.id,q.theme,!!(liveN(q)||aiOf(q))); save(); render(); window.scrollTo(0,0); $(".reading h2")?.focus({preventScroll:true});
+  return true;
+}
+function backToAdult(){ if(!S.readFrom) return false; S.entry=S.readFrom; delete S.readFrom; tWatch=null; tBrowse=null; save(); render(); window.scrollTo(0,0); return true; }
+// 見る欄を閉じる／読む画面から1つ戻る（画面の「もどる」とスマホの「戻る」が同じ動きをする）
+function leaveWatch(){ if(backToAdult()) return; watchClosed=true; tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
+function closeRead(){
+  if(tWatch?.back==="adult"&&backToAdult()) return;
+  if(tWatch?.back==="note"){ const id=tBrowse?.pin; tWatch=null; tBrowse=null; render(); const b=$('#noteSec [data-openq="'+id+'"]'); if(b){ b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); } return; }
+  if(tWatch?.list){ const id=tBrowse?.pin; tBrowse=null; render(); const r=id&&$('.wl-row[data-next="'+id+'"]'); if(r){ r.scrollIntoView({block:"center"}); r.focus({preventScroll:true}); } else window.scrollTo(0,0); return; }
+  if(tWatch||!tBrowse.open.length) tBrowse=null; else tBrowse.open=[]; render(); window.scrollTo(0,0); if(tWatch) $(".w-read")?.focus({preventScroll:true});
+}
 function watchReading(){
   const q=tbCards().find(x=>x.id===tBrowse.pin);
   if(!q) return teenWatchView();
@@ -1345,9 +1382,8 @@ function watchReading(){
         <p>${esc(r.text).replaceAll("\n",'<span class="w-break">\n</span>')}</p></section>`).join("")}</div>
       ${ai?watchBooks(ai):rs.length?'':'<p>まだ返事は届いていません。</p>'}
       <i class="rd-end" data-rd="${q.id}" aria-hidden="true"></i>
-      <div class="watch-editor sec">${ownEditor(q,true)}</div>
       ${watchNext(q,true)}${watchStop}
-    </div></article>`;
+    </div><div class="w-bar">${thinkBtn(q)}</div></article>`;
 }
 let watchRd=null;
 function watchMount(){
@@ -1483,40 +1519,35 @@ function teenBrowseView(){
   return h;
 }
 // 読んだ問いへの思いは、その問いの1文を添えてノートへ（自分の問いの欄には入れない。人の問いを自分の問いとして出せないように）
-function ownEditor(q,inline){
-  const draft=inline?tBrowse.thought||"":"";
-  return '<div class="prompt"><label for="ownText">'+(inline?'「'+esc(head(q,12))+'」から書く':'読んで、どう思った？')+'</label><textarea class="box" id="ownText" maxlength="160" rows="2" aria-describedby="ownLength" placeholder="'+(inline?'思ったことを、自分だけのノートに':'そうかな、と思ったところでもいい')+'">'+esc(draft)+'</textarea></div><div id="crisisSlot">'+(shows(draft)?crisisCard():'')+'</div>'+
+function ownEditor(q){
+  const draft=S.thoughts[q.id]||"";
+  return '<div class="prompt"><label for="ownText">読んで、どう思った？</label><textarea class="box" id="ownText" maxlength="160" rows="2" aria-describedby="ownLength" placeholder="そうかな、と思ったところでもいい">'+esc(draft)+'</textarea></div><div id="crisisSlot">'+(shows(draft)?crisisCard():'')+'</div>'+
     '<p class="help" id="ownLength" hidden>ノートにはこのまま残せるよ。自分の問いにするなら、80字まで。</p>'+
-    '<div class="sec own-actions"><button type="button" class="btn btn-primary" id="saveOwn" disabled>ノートに残す</button><button type="button" class="btn btn-secondary" data-ask-source="'+q.id+'">自分の「なんで？」を書く →</button></div>';
+    '<div class="sec own-actions"><button type="button" class="btn btn-primary" id="saveOwn" disabled>ノートに残す</button><button type="button" class="btn btn-secondary" data-ask-source="'+q.id+'">自分の「なんで？」を書く →</button>'+(adultCards().some(x=>x.id===q.id)?'<button type="button" class="btn-link" data-toreply="'+q.id+'">この問いに返事を書く（応える側へ） →</button>':'')+'</div>';
 }
 function tbOwnSheet(qid){ const q=tbCards().find(x=>x.id===qid); if(!q) return;
-  const layer=openSheet('<div class="quote">読んだ問い<br><b>'+esc(q.text)+'</b></div>'+ownEditor(q,false)+
-    '<p class="help">ノートは自分だけ。読んだ問いの1文といっしょに残る。「なんで？」にしたら、出すかどうかはあとで決める。</p>'+softLine(),"ここから書く");
-  wireOwnEditor(layer,qid,false);
+  const layer=openSheet('<div class="quote">読んだ問い<br><b>'+esc(q.text)+'</b></div>'+ownEditor(q)+
+    '<p class="help">ノートは自分だけ。とじても、書きかけはこの端末に残る。</p>'+softLine(),"考えてみる",()=>{ closeSheet(); render(); $('[data-tbown="'+qid+'"]')?.focus({preventScroll:true}); });
+  wireOwnEditor(layer,qid);
 }
-function wireOwnEditor(root,qid,inline){
+function wireOwnEditor(root,qid){
   const q=tbCards().find(x=>x.id===qid), ta=root.querySelector("#ownText"), b=root.querySelector("#saveOwn");
   if(!q) return;
   const sync=()=>{
     const v=ta.value.trim();
     b.disabled=!v; root.querySelector("#ownLength").hidden=v.length<=80;
-    if(inline){
-      tBrowse.thought=ta.value;
-      root.querySelector(".own-actions").hidden=!v;
-      const next=root.parentElement.querySelector(".nextq"); if(next) next.hidden=!!v;
-    }
   };
-  sync(); ta.addEventListener("input",sync);
+  sync(); ta.addEventListener("input",()=>{ sync(); if(ta.value.trim()) S.thoughts[qid]=ta.value; else delete S.thoughts[qid]; save(); });
   b.onclick=()=>{ const v=ta.value.trim(); if(!v) return;
-    S.teenNotes.push({id:uid("n"),date:"きょう",ts:Date.now(),feel:"nande",before:0,after:0,q:"みんなの問いを読んで",read:q.text,ans:"",own:v,sent:false,flag:shows(v)}); save();
+    S.teenNotes.push({id:uid("n"),date:"きょう",ts:Date.now(),feel:"nande",before:0,after:0,q:"みんなの問いを読んで",read:q.text,qid,ans:"",own:v,sent:false,flag:shows(v)}); delete S.thoughts[qid]; save();
     trk("note");
-    if(inline) tBrowse.thought=""; else closeSheet();
+    closeSheet();
     render(); toast("ノートに残した！"); };
 }
 
 // ---- 大人 ----
 function adultCards(){ return S.questions.filter(q=>q.status==="live"&&!q.mine&&!q.replies.some(r=>r.mine)); }
-let openOthers=false;
+let openOthers=false, readBack=null;   // readBack: 読む画面から返事を書きに来たとき、戻る先
 // 流れてくる問い（大人）。数秒ごとに次の問いへ。「もう一回」か「止める」で、その問いの前で止まる
 const RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 const STANDALONE=!!((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true);
@@ -1708,7 +1739,7 @@ function adultView(){
   if(S.adultTab==="note") return adultNote();
   const cards=adultCards();
   let h=guide((S.adultType?ADULT_TYPES[S.adultType].lead+' ':'')+'返事を書くのは、<b>親や先生としてではなく、ひとりの人として</b>。答えは教えなくていい。');
-  if(!cards.length) return h+sinceCard(cards)+'<p class="help">'+(SV.loaded?'いま届いている問いは、ぜんぶ考え終わりました。新しい問いが載ったら、ここに並びます。':'問いを読みこんでいます…')+'</p>';
+  if(!cards.length) return h+sinceCard(cards)+'<p class="help">'+(SV.loaded?'いま届いている問いは、ぜんぶ考え終わりました。新しい問いが載ったら、ここに並びます。':'問いを読みこんでいます…')+'</p>'+(SV.loaded?'<button type="button" class="btn btn-primary" data-act="readFromAdult">みんなの問いを見る →</button>':'');
   const q=curQ(), saved=S.adultSaved.includes(q.id), n=cards.length;
   const others=q.replies.filter(r=>r.status==="live");
   const modeLine='';
@@ -1731,7 +1762,7 @@ function adultView(){
   h+='<section class="sec"><span class="eyebrow">'+(plain||pick?'今日の問い':'止めた問い')+(pick?'':' <span style="color:var(--muted)">'+(cardIdx()+1)+' / '+n+'</span>')+'</span><div class="paper card qcard">'+(label?'<span class="nudge">'+label+'</span>':'')+'<div class="qslot">'+qSlot(q)+'</div>'+
      (hasDraft?'<p class="help" style="margin:0">前に書いたメモがあります。「考えてみる」で続きから。</p>':'')+
      '<div class="qnav2">'+(direct?'<button type="button" class="btn btn-secondary" data-think="'+q.id+'" data-direct="1">すぐ返事を書く</button>':saveBtn('btn btn-secondary'))+'<button type="button" class="btn btn-primary" data-think="'+q.id+'">考えてみる</button></div>'+
-     '<div class="qmore">'+(pick?'<button type="button" class="btn-link" data-act="aplay">← 一覧にもどる</button>'+(direct?saveBtn('btn-link'):''):'<button type="button" class="btn-link" data-act="aprev">← ひとつ前</button><button type="button" class="btn-link" data-act="anext">次の問い →</button>')+'</div>'+
+     '<div class="qmore">'+(pick?(readBack?.id===q.id?'<button type="button" class="btn-link" data-act="backRead">← 読んでいた問いへ</button>':'<button type="button" class="btn-link" data-act="aplay">← 一覧にもどる</button>')+(direct?saveBtn('btn-link'):''):'<button type="button" class="btn-link" data-act="aprev">← ひとつ前</button><button type="button" class="btn-link" data-act="anext">次の問い →</button>')+'</div>'+
      '</div>';
   if(aRun.homeNow==="save") h+=homeCard("save");
   // 応える側では、AI の視点は書いたあとに見せる（書く前に古典を読むと「これ以上言えない」になる・12-03 本人「おすすめでいいよ」）。人の考えは「先に読む」で畳む
@@ -1773,6 +1804,7 @@ function adultEndView(){
   // 古典の言葉は返事を出したあとだけ（メモだけのあとに見せると、読んでから「この問いに返事も書く」へ進めて、書く前に読むのと同じになる）。ボタンの下に置く（長いので）
   if(e.kind==="reply"&&e.qid) h+=aiAfter(e.qid);
   h+=adultNext(e.qid);
+  if(readBack?.id===e.qid) h+='<p class="help" style="margin:0"><button type="button" class="btn-link" data-act="backRead">← 読んでいた問いへ</button></p>';
   // 読んで・書いて浮かんだ自分の「なんで？」を出す道（だれでも両方の側に入れる＝12-02 の決め B）
   h+='<p class="help" style="margin:0"><button type="button" class="btn-link" data-act="askFromAdult">書いていて浮かんだ、自分の「なんで？」を出す</button></p>';
   // タイプを聞く札はボタンの下に（ボタンがナビに隠れないように）
@@ -1793,8 +1825,8 @@ function adultNote(){
   h+='<section class="sec"><h2>書いた返事</h2><div class="list">'+(mineR.length?mineR.map(({q,r})=>{ if(r.status==="live"&&!r.ack){ r.ack=true; S.acks[r.id]=true; save(); }
     const body=r.text.length>70?'<details class="why"><summary>'+esc(r.text.slice(0,70))+'…（全部読む）</summary><span style="white-space:pre-wrap">'+esc(r.text)+'</span></details>':'<span style="white-space:pre-wrap">'+esc(r.text)+'</span>';
     return '<div class="card"><span class="quote">'+esc(q.text)+'</span>'+body+'<span class="meta">'+statusPill(r.status)+'</span>'+
-      (r.status==="held"?'<span class="help" style="margin:0">'+esc(r.holdFrom||"運営から")+': '+esc(r.holdWhy||"載せない理由は、運営が選んでいるところ")+'。直せば、もう一度出せます。</span><div class="row"><button type="button" class="btn btn-secondary" data-think="'+q.id+'">書き直す</button></div>':'')+'</div>'; }).join(""):'<p class="help">まだありません。</p>')+'</div></section>';
-  h+='<section class="sec"><h2>自分のメモ</h2><p class="help">届けなかった考えも残ります。あなただけが見られます（この端末のブラウザの中だけ。しばらく開かないと消えることがあります）。</p><div class="list">'+(S.adultMemos.length?S.adultMemos.slice().reverse().map((m,i)=>'<div class="card"><span class="quote">'+esc(m.q)+'</span><span style="white-space:pre-wrap">'+esc(m.text)+'</span><span style="text-align:right"><button type="button" class="btn-link" data-copymemo="'+(S.adultMemos.length-1-i)+'">メモをコピー</button></span></div>').join(""):'<p class="help">まだありません。</p>')+'</div></section>';
+      (r.status==="held"?'<span class="help" style="margin:0">'+esc(r.holdFrom||"運営から")+': '+esc(r.holdWhy||"載せない理由は、運営が選んでいるところ")+'。直せば、もう一度出せます。</span><div class="row"><button type="button" class="btn btn-secondary" data-think="'+q.id+'">書き直す</button></div>':r.status==="live"&&tbCards().some(x=>x.id===q.id)?'<button type="button" class="btn-link" data-openq="'+q.id+'">載ったところを見る →</button>':'')+'</div>'; }).join(""):'<p class="help">まだありません。</p>')+'</div></section>';
+  h+='<section class="sec"><h2>自分のメモ</h2><p class="help">届けなかった考えも残ります。あなただけが見られます（この端末のブラウザの中だけ。しばらく開かないと消えることがあります）。</p><div class="list">'+(S.adultMemos.length?S.adultMemos.slice().reverse().map((m,i)=>'<div class="card"><span class="quote">'+esc(m.q)+'</span><span style="white-space:pre-wrap">'+esc(m.text)+'</span><span class="note-do"><button type="button" class="btn-link" data-copymemo="'+(S.adultMemos.length-1-i)+'">メモをコピー</button>'+(adultCards().some(q=>q.id===m.qid)?'<button type="button" class="btn-link" data-think="'+m.qid+'">返事を書く →</button>':'')+'</span></div>').join(""):'<p class="help">まだありません。</p>')+'</div></section>';
   h+='<section class="sec"><h2>切手帳</h2><p class="help">考えた日に1枚ふえます。</p>'+stampGrid(S.adultStamps)+'</section>';
   return h;
 }
@@ -1814,6 +1846,8 @@ function thinkFlow(qid,direct){
   const q=S.questions.find(x=>x.id===qid); const af=Object.assign({first:"",memory:"",doubt:"",reply:"",step:1,checks:[false,false]},S.adultDrafts[qid]||{}); af.checks=[false,false];
   // 「今は載せません」になった返事を書き直す: 前の返事を入れて 2/2 から
   const held=q.replies.find(r=>r.mine&&r.status==="held"); if(held&&!S.adultDrafts[qid]){ af.reply=held.text; af.step=2; }
+  // メモだけ残した問い: 書きかけが無ければ、そのメモから続ける
+  if(!held&&!direct&&!S.adultDrafts[qid]) af.first=memoOf(qid)?.text||"";
   if(direct&&!S.adultDrafts[qid]) af.step=2;
   const used=new Set();
   const hasText=()=>[af.first,af.memory,af.doubt,af.reply].some(s=>(s||"").trim());
@@ -1838,6 +1872,7 @@ function thinkFlow(qid,direct){
          '<div class="row"><button type="button" class="btn btn-primary" id="sendReply" disabled>'+(held?'直して出す':'返事を出す')+'</button><button type="button" class="btn-link" id="backStep">メモにもどる</button></div></div>'+
          '<p class="help">決まりと AI が確かめてから載ります（気になるものは運営が読みます）。問いを書いた人のほか、だれでも読めます。<button type="button" class="btn-link inl" id="repHere">気になる気配がある → 運営に知らせる</button></p>';
     }
+    if(readBack) h+=softLine();   // 読む画面から来た人（中高生のこともある）にも、相談先への道を残す
     const grab=()=>{ if(af.step===1){ const a=$("#m1"); if(!a) return; af.first=a.value; af.memory=$("#m2").value; af.doubt=$("#m3").value; } else { const r=$("#replyText"); if(r) af.reply=r.value; } };
     const leave=()=>{ grab(); persist(); closeSheet(); render(); if(hasText()) toast("書きかけは残してあります"); };
     openSheet(h,af.step===1?'1/2 自分のメモ（だれにも届きません）':[af.first,af.memory,af.doubt].some(x=>(x||'').trim())?'2/2 届ける言葉を選ぶ':'返事を書く',leave);
@@ -1944,7 +1979,8 @@ function openLetter(qid,rid){
     '<div class="prompt"><label for="ownLetter">読んで、自分はどう思った？（自分だけ・ノートに残る）</label><textarea class="box" id="ownLetter" maxlength="160"></textarea></div>'+
     '<div id="thxArea">'+(r.thanked?thanked():r.thankable===false?'':'<h3 class="h3">絵を1枚えらんで、お礼を送る</h3><div class="stickers" role="group" aria-label="お礼の絵">'+ICON_KEYS.map(k=>'<button type="button" class="sticker" data-sticker="'+k+'" aria-pressed="'+(pick===k)+'">'+img(k)+'<span>'+ICONS[k].name+'</span></button>').join("")+'</div>'+
       '<div class="row"><button type="button" class="btn btn-primary" id="sendThanks"'+(pick?'':' disabled')+'>お礼を送る</button></div><p class="help">ことばは付けられません。だれが送ったかは相手に分かりません。</p>')+'</div>'+
-    '<div class="row"><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button><button type="button" class="btn-link" id="reportSheet">運営に知らせる</button></div>'+softLine(),"あなたへの返事",leave);
+    '<div class="row"><button type="button" class="btn btn-secondary" id="closeSheet">とじる</button><button type="button" class="btn-link" id="reportSheet">運営に知らせる</button></div><button type="button" class="btn-link" id="askLetter">自分の「なんで？」を書く →</button>'+softLine(),"あなたへの返事",leave);
+  $("#askLetter").onclick=()=>{ keepOwn(); closeSheet(); S.tf=newTf("nande",true); S.teenTab="feel"; save(); render(); window.scrollTo(0,0); };
   document.querySelectorAll("[data-sticker]").forEach(b=>b.onclick=()=>{ pick=b.dataset.sticker; document.querySelectorAll("[data-sticker]").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); const s=$("#sendThanks"); if(s){ s.disabled=false; s.scrollIntoView({block:"nearest",behavior:RM?"auto":"smooth"}); } });
   const send=$("#sendThanks"); if(send) send.onclick=async()=>{ keepOwn(); send.disabled=true;
     let res=null; try{ res=await rpc("next_thank",{p_client_hash:HASH,p_answer_id:r.id,p_sticker:pick}); }catch(e){ res=null; }
@@ -1968,7 +2004,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("button"); if(!t) return;
   $(".toast")?.remove();   // 前の知らせを、次の画面まで持ち越さない
   if(t.dataset.role===S.entry) return;
-  if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; tBrowse=null; tWatch=null; }
+  if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; tBrowse=null; tWatch=null; readBack=null; delete S.readFrom; }
   if(t.dataset.wgenre!=null){ tWatch.genre=t.dataset.wgenre; tWatch.listN=0; render(); window.scrollTo(0,0); [...document.querySelectorAll('[data-wgenre]')].find(b=>b.dataset.wgenre===tWatch.genre)?.focus({preventScroll:true}); return; }
   if(t.dataset.tgenre!=null){ tBrowse.pin=null; tBrowse.genre=t.dataset.tgenre; tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); return; }
   // 次の問い（読み終えた・書き終えた所の札、ノートと入口の札）。押した数は、読み終えた・書き終えた所の分だけ数える
@@ -1989,9 +2025,23 @@ document.addEventListener("click",e=>{
     if(mine.length>80){ own.focus(); return; }
     if($("#layer").innerHTML) closeSheet();
     S.tf=newTf("nande",true); S.tf.free=true; S.tf.q=mine;
-    readingDraft={flow:S.tf,id:source.id}; tBrowse=null; tWatch=null;
+    readingDraft={flow:S.tf,id:source.id,watch:tWatch,browse:tBrowse}; tBrowse=null; tWatch=null;
     S.teenTab="feel"; save(); render(); window.scrollTo(0,0); return;
   }
+  if(t.dataset.openq){ openQ(t.dataset.openq,"note"); return; }
+  // 読んでいた問いに返事を書く: 応える側で同じ問いを開き、書いた考えをメモの1つ目に入れておく
+  if(t.dataset.toreply){ const id=t.dataset.toreply, i=adultCards().findIndex(x=>x.id===id); if(i<0) return;
+    const v=($("#ownText")?.value||"").trim(), d=S.adultDrafts[id]; if(sheetClose) closeSheet();
+    if(v){ if(!d) S.adultDrafts[id]={first:v,memory:"",doubt:"",reply:"",step:1,checks:[false,false]}; else if(![d.first,d.memory,d.doubt,d.reply].some(s=>(s||"").includes(v))) d.first=[d.first,v].filter(Boolean).join("\n"); }
+    readBack={id,watch:tWatch,browse:tBrowse}; tWatch=null; tBrowse=null; delete S.readFrom;
+    S.entry="adult"; S.adultTab="today"; S.adultIdx=i; aRun.end=null; aRun.prev=null; aRun.paused=false; aRun.homeNow=""; aRun.stopped=true; aRun.why="pick"; openOthers=false;
+    save(); render(); window.scrollTo(0,0); $("[data-think]")?.focus({preventScroll:true}); return; }
+  // しまった問いを投稿する・載らなかった問いを直して出す: 前の文が入った「問いができた1枚」から
+  if(t.dataset.sendnote||t.dataset.resend){
+    const n=S.teenNotes.find(x=>x.id===t.dataset.sendnote), q=S.questions.find(x=>x.id===t.dataset.resend); if(!n&&!q) return;
+    const old=n||S.teenNotes.slice().reverse().find(x=>x.sent&&x.q===q.text);
+    S.tf=Object.assign(newTf((n||q).feel),{step:6,free:true,q:n?n.q:q.text,ans:old?.ans||"",noteId:old?.id||"",heldId:q?.id||"",counted:true});
+    S.teenTab="feel"; save(); render(); window.scrollTo(0,0); return; }
   if(t.dataset.tbown){ tbOwnSheet(t.dataset.tbown); return; }
   if(t.dataset.tbfeat){ const id=t.dataset.tbfeat; teenEnd=null; S.teenTab="home"; save(); tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[id],pin:id}; tbCount(id); render(); window.scrollTo(0,0); return; }
   // とじたら、その問いの頭へ戻す（下の「とじる」で3画面ぶん上へ飛ばないように）
@@ -2083,7 +2133,7 @@ document.addEventListener("click",e=>{
   if(act==="free"){ if(s.free){ $("#tQ")?.focus(); return; } grabTeen(); const prev=Object.assign({},s,{free:false}); s.free=true; s.q=blanksFilled(prev)?builtQ(prev):"なんで"; save(); render(); const el=$("#tQ"); if(el){ el.focus(); el.setSelectionRange(el.value.length,el.value.length); } }
   if(act==="unstop"){ s.stop=false; s.sending=false; s.free=true; save(); render(); const el=$("#sendQ"); if(el) el.focus(); }
   // やめる・しまわずにおわる: 何か書いてあるときだけ、消える確かめを1回
-  const dropFlow=()=>{ S.tf=newTf(); S.teenTab="home"; save(); closeSheet(); render(); window.scrollTo(0,0); };
+  const dropFlow=()=>{ const from=readingDraft?.flow===S.tf&&readingDraft.watch?readingDraft:null; readingDraft=null; S.tf=newTf(); S.teenTab="home"; if(from){ tWatch=from.watch; tBrowse=from.browse; } save(); closeSheet(); render(); window.scrollTo(0,0); };
   const confirmDrop=(title,yes)=>{ openSheet('<p>書いたものは消えるよ。ノートにも残らない。</p><div class="row"><button type="button" class="btn btn-primary" id="dropYes">'+yes+'</button><button type="button" class="btn btn-secondary" id="closeSheet">もどる</button></div>',title);
     $("#dropYes").onclick=dropFlow; $("#closeSheet").onclick=()=>{ closeSheet(); render(); }; };
   if(act==="quit"){ grabTeen(); if(wroteSomething(s)) confirmDrop("やめる","やめる"); else dropFlow(); }
@@ -2102,17 +2152,18 @@ document.addEventListener("click",e=>{
   if(act==="editq"){ s.sending=false; s.step=4; s.free=true; save(); render(); }
   if(act==="dosend"){ grabTeen(); doPost(); }
   if(act==="tbrowse"){ teenEnd=null; tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
-  if(act==="tbClose"&&tWatch?.list){ const id=tBrowse?.pin; tBrowse=null; render(); const r=id&&$('.wl-row[data-next="'+id+'"]'); if(r){ r.scrollIntoView({block:"center"}); r.focus({preventScroll:true}); } else window.scrollTo(0,0); return; }
+  if(act==="tbClose"){ closeRead(); return; }
+  if(act==="backRead"&&readBack){ const b=readBack; readBack=null; aRun.end=null; aRun.stopped=false; aRun.why=""; S.entry="teen"; S.teenTab="home"; teenEnd=null; tWatch=b.watch; tBrowse=b.browse; save(); render(); window.scrollTo(0,0); return; }
+  if(act==="readFromAdult"){ S.readFrom="adult"; S.entry="teen"; S.teenTab="home"; teenEnd=null; tBrowse=null; watchClosed=false; tWatch=watchStart(); tWatch.back="adult"; save(); render(); window.scrollTo(0,0); return; }
   if(act==="twList"||act==="twCards"){ tWatch.list=act==="twList"; if(act==="twCards"&&!tWatch.ids[tWatch.i]) tWatch.i=0; tBrowse=null; render(); window.scrollTo(0,0); $("#watch h2")?.focus({preventScroll:true}); return; }
   if(act==="twListMore"){ const n=tWatch.listN||WL_N; tWatch.listN=n+WL_N; render(); document.querySelectorAll(".wl-row")[n]?.focus({preventScroll:true}); return; }
-  if(act==="tbClose"){ if(tWatch||!tBrowse.open.length) tBrowse=null; else tBrowse.open=[]; render(); window.scrollTo(0,0); if(tWatch) $(".w-read")?.focus({preventScroll:true}); }
   // 入り直したとき、この訪問で全部見ていたら、見た問いも並べる（自分で入り直したので。読んでいない問いが先）
-  if(act==="readDone"){ count("stop"); tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
+  if(act==="readDone"){ count("stop"); if(backToAdult()) return; tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
   // 下のナビ「みんなの問い」から: もう見る欄にいるなら並べ直さない（開いて読んでいたら、見ていた札へもどる）。入るときは、ノートの先頭の札と同じ問いから（読んだ問いを先頭に出さない）
   if(act==="twatch"&&t.dataset.wnav&&tWatch&&!teenEnd){ if(tBrowse){ tBrowse=null; render(); window.scrollTo(0,0); } return; }
   if(act==="twatch"){ if(S.teenTab==="feel"){ grabTeen(); S.teenTab="home"; save(); } watchClosed=false; teenEnd=null; tBrowse=null; tWatch=watchStart(t.dataset.wfirst||watchLead()?.id); render(); window.scrollTo(0,0); }
   if(act==="twHelp"){ openSheet(crisisCard(),"だれかに話したいとき",()=>{ closeSheet(); $(".w-support")?.focus({preventScroll:true}); }); }
-  if(act==="twClose"){ if(t.dataset.wend) count("stop"); watchClosed=true; tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }
+  if(act==="twClose"){ if(t.dataset.wend) count("stop"); leaveWatch(); }
   if(act==="reload"){ t.disabled=true; t.textContent="読みこんでいます…"; refresh().then(render); return; }
   if(act==="twPrev"||act==="twNext") watchTurn(act==="twPrev"?-1:1);
   if(act==="twMore"){
@@ -2161,7 +2212,8 @@ document.addEventListener("toggle",e=>{ const d=e.target; if(d&&d.classList&&d.c
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#layer").innerHTML&&sheetClose) sheetClose(); });
 window.addEventListener("hashchange",()=>location.reload());
 (async function boot(){
-  if(READ_DOOR) tWatch=watchStart();   // 問いが届いたら render が並べる
+  if(READ_DOOR){ tWatch=watchStart(); tWatch.landed="door"; }   // 問いが届いたら render が並べる
+  if(PICK&&S.entry==="teen") tWatch=watchStart();
   render();
   // 見る欄の絵と並べ方の部品。届く前に描いた見る欄は、届いたら描き直す（絵が抜けたままにしない）
   const watchReady=import("./js/watch.mjs").then(m=>{ WOR=m; if(tWatch&&!$("#layer").innerHTML) render(); }).catch(()=>{});
@@ -2177,9 +2229,9 @@ window.addEventListener("hashchange",()=>location.reload());
   if(READ_DOOR) await Promise.race([Promise.all([watchReady,booksReady]),new Promise(done=>setTimeout(done,450))]);
   await questionsReady;
   // #question/<id>: 自分の問いならノート、大人として読める問いならその問いを開く（無ければ一覧のまま）
-  if(PICK){ const mineQ=S.questions.find(q=>q.id===PICK&&q.mine);
+  if(PICK){ tWatch=null; const mineQ=S.questions.find(q=>q.id===PICK&&q.mine);
     if(mineQ){ S.entry="teen"; S.teenTab="home"; }
-    else { const c=adultCards(), i=c.findIndex(x=>x.id===PICK); if(i>=0){ S.entry="adult"; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; trk("question",c[i].id,c[i].theme,false); } }
+    else { const c=adultCards(), i=S.entry==="adult"?c.findIndex(x=>x.id===PICK):-1; if(i>=0){ S.entry="adult"; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; trk("question",c[i].id,c[i].theme,false); } else if(openQ(PICK)) tWatch.landed=PICK; }
     PICK=""; save(); }
   render();
   document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!$("#layer").innerHTML) refresh().then(render); });
