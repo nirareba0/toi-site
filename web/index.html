@@ -1235,11 +1235,27 @@ function landscape(scene,small=false){ return WOR?.landscape(scene,small)||""; }
 const watchStop='<button type="button" class="w-stop" data-act="twClose" data-wend="1">きょうはここまで</button>';
 const watchHelp='<button type="button" class="w-support" data-act="twHelp">だれかに話したいとき</button>';
 const watchPhone='<p class="whelp">24時間子供SOSダイヤル　0120-0-78310</p>';
+// リストで見る（12-23 本人「ショート動画風から…リストでみるも追加しといて」）。1問ずつの見方は残し、行き来できる
+const watchToList=label=>'<button type="button" class="w-list" data-act="twList" aria-label="リストで見る">'+label+'</button>';
+const WL_N=20;
+// 人の返事がある問い → 古典の言葉だけの問い → まだ何も無い問い（12-05 本人「回答がまだない問いは優先順位は下げたいね」）。同じ段では公開の一覧の順のまま
+function watchListRows(){ const g=tWatch.genre||"", rank=q=>liveN(q)?0:aiOf(q)?1:2;
+  return tbCards().filter(q=>!g||q.theme===g).map((q,i)=>[rank(q),i,q]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]); }
+function watchListView(){
+  const gs=genresOf(tbCards()), rows=watchListRows(), n=tWatch.listN||WL_N;
+  return `<section id="watch" class="wlist" aria-label="みんなの問いのリスト">
+    <div class="w-top"><button type="button" data-act="twCards">← 1問ずつ見る</button>${watchHelp}</div>
+    <div class="wl-body"><h2 tabindex="-1">みんなの問い</h2>
+    ${gs.length>1?'<div class="chips genres" role="group" aria-label="どのジャンルの問いを見る？">'+['',...gs].map(g=>'<button type="button" class="chip-btn" data-wgenre="'+esc(g)+'" aria-pressed="'+((tWatch.genre||"")===g)+'">'+(g?esc(g):'ぜんぶ')+'</button>').join("")+'</div>':''}
+    <div class="wl-rows">${rows.slice(0,n).map(q=>`<button type="button" class="wl-row" data-next="${q.id}" data-nkind="teen" data-nfrom="watch"><span class="t">${esc(q.text)}</span><small>${liveN(q)?'返事 '+liveN(q)+'人':aiOf(q)?'古典の言葉':'返事はまだ'}</small><span class="w-arrow" aria-hidden="true">→</span></button>`).join("")}</div>
+    ${rows.length>n?'<button type="button" class="wl-more" data-act="twListMore">もっと見る</button>':''}
+    ${watchStop}${watchPhone}</div></section>`;
+}
 function watchTop(){
   const prev=tBrowse?'<button type="button" data-act="tbClose">← もどる</button>'+watchStop:
     tWatch.i?'<button type="button" class="wprev" data-act="twPrev">← 前の問い</button>':
     `<span><img src="${MARK}" alt="">みんなの問い</span>`;
-  return `<div class="w-top">${prev}${watchHelp}</div>`;
+  return `<div class="w-top">${prev}${tBrowse||!tWatch.ids.length?'':watchToList('リスト')}${watchHelp}</div>`;
 }
 function watchLines(q,scene){
   const cuts={tea:[8,16],time:[10,20]}[scene];
@@ -1280,6 +1296,7 @@ function watchNext(q,detail=false){
     <span class="t">${esc(next.text)}</span></span><span class="w-arrow" aria-hidden="true">→</span></button>`;
 }
 function teenWatchView(){
+  if(tWatch.list&&tWatch.ids.length) return watchListView();
   const q=tbCards().find(x=>x.id===tWatch.ids[tWatch.i]);
   const top=watchTop();
   if(!tWatch.ids.length) return `<section id="watch">${top}<div class="wend wait">${SV.error?offlineMsg():`<h2>${SV.loaded?'いま読める問いはありません。':'問いを読みこんでいます…'}</h2>`}<div class="w-actions">${watchStop}</div>${softLine()}</div></section>`;
@@ -1288,7 +1305,7 @@ function teenWatchView(){
     return `<section id="watch">${top}<div class="wend">
       ${landscape("night")}<h2 tabindex="-1">ここで、ひと区切り。</h2>
       <p>わからないままでも、いいよ。</p>
-      <div class="w-actions">${watchStop}${(more?'<button type="button" data-act="twMore">もう少し見る</button>':'')}</div>
+      <div class="w-actions">${watchStop}${(more?'<button type="button" data-act="twMore">もう少し見る</button>':'')}${watchToList('リストで見る')}</div>
       ${watchPhone}</div></section>`;
   }
   const label=liveN(q)?"返事を読む":aiOf(q)?"古典の言葉を読む":"この問いを開く";
@@ -1335,6 +1352,7 @@ function watchReading(){
 let watchRd=null;
 function watchMount(){
   clearTimeout(watchRd);
+  if(tWatch.list) return;
   const q=tbCards().find(x=>x.id===tWatch.ids[tWatch.i]);
   if(!q) return;
   const peek=$("#watch .wpeek")||$("#watch .book-peek");
@@ -1951,6 +1969,7 @@ document.addEventListener("click",e=>{
   $(".toast")?.remove();   // 前の知らせを、次の画面まで持ち越さない
   if(t.dataset.role===S.entry) return;
   if(t.dataset.tab||t.dataset.entry||t.dataset.role||["toTeen","toAdult","staff"].includes(t.dataset.act)){ aRun.homeNow=""; teenEnd=null; aRun.end=null; tBrowse=null; tWatch=null; }
+  if(t.dataset.wgenre!=null){ tWatch.genre=t.dataset.wgenre; tWatch.listN=0; render(); window.scrollTo(0,0); [...document.querySelectorAll('[data-wgenre]')].find(b=>b.dataset.wgenre===tWatch.genre)?.focus({preventScroll:true}); return; }
   if(t.dataset.tgenre!=null){ tBrowse.pin=null; tBrowse.genre=t.dataset.tgenre; tBrowse.seed=Math.floor(Math.random()*2**31); tBrowse.open=[]; render(); return; }
   // 次の問い（読み終えた・書き終えた所の札、ノートと入口の札）。押した数は、読み終えた・書き終えた所の分だけ数える
   if(t.dataset.next){ const id=t.dataset.next, q=S.questions.find(x=>x.id===id); if(!q) return; if(t.dataset.nfrom!=="home"&&t.dataset.nfrom!=="watch") count("next_tap");
@@ -1958,7 +1977,7 @@ document.addEventListener("click",e=>{
       aRun.end=null; aRun.prev=null; aRun.paused=false; aRun.homeNow=""; S.adultTab="today"; S.adultIdx=i; aRun.stopped=true; aRun.why="pick"; openOthers=false;
       trk("question",q.id,q.theme,false); save(); render(); window.scrollTo(0,0); return; }
     if(S.teenTab==="feel"){ grabTeen(); S.teenTab="home"; }
-    if(tWatch){ const i=tWatch.ids.indexOf(id); if(i>=0){ tWatch.i=i; } }
+    if(tWatch&&!tWatch.list){ const i=tWatch.ids.indexOf(id); if(i>=0){ tWatch.i=i; } }
     teenEnd=null; tBrowse=Object.assign(tBrowse||{seed:Math.floor(Math.random()*2**31),recent:[]},{genre:"",pin:id,open:[id],thought:""});
     trk("question",q.id,q.theme,!!(q.replies.some(r=>r.status==="live")||aiOf(q))); save(); render();
     if(tWatch){ window.scrollTo(0,0); $(".reading h2")?.focus({preventScroll:true}); return; }
@@ -2083,6 +2102,9 @@ document.addEventListener("click",e=>{
   if(act==="editq"){ s.sending=false; s.step=4; s.free=true; save(); render(); }
   if(act==="dosend"){ grabTeen(); doPost(); }
   if(act==="tbrowse"){ teenEnd=null; tBrowse={genre:"",seed:Math.floor(Math.random()*2**31),recent:[],open:[]}; render(); window.scrollTo(0,0); }
+  if(act==="tbClose"&&tWatch?.list){ const id=tBrowse?.pin; tBrowse=null; render(); const r=id&&$('.wl-row[data-next="'+id+'"]'); if(r){ r.scrollIntoView({block:"center"}); r.focus({preventScroll:true}); } else window.scrollTo(0,0); return; }
+  if(act==="twList"||act==="twCards"){ tWatch.list=act==="twList"; if(act==="twCards"&&!tWatch.ids[tWatch.i]) tWatch.i=0; tBrowse=null; render(); window.scrollTo(0,0); $("#watch h2")?.focus({preventScroll:true}); return; }
+  if(act==="twListMore"){ const n=tWatch.listN||WL_N; tWatch.listN=n+WL_N; render(); document.querySelectorAll(".wl-row")[n]?.focus({preventScroll:true}); return; }
   if(act==="tbClose"){ if(tWatch||!tBrowse.open.length) tBrowse=null; else tBrowse.open=[]; render(); window.scrollTo(0,0); if(tWatch) $(".w-read")?.focus({preventScroll:true}); }
   // 入り直したとき、この訪問で全部見ていたら、見た問いも並べる（自分で入り直したので。読んでいない問いが先）
   if(act==="readDone"){ count("stop"); tWatch=null; tBrowse=null; render(); window.scrollTo(0,0); }

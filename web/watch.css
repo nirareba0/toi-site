@@ -134,3 +134,14 @@ button.teen-opening.w-closed{display:flex;align-items:center;gap:12px;padding:12
   .w-top span{font-size:var(--fs-14)}
   .w-top img{width:26px}
 }
+/* リストで見る */
+.w-top .w-list{margin-left:auto;margin-right:14px;color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+.wl-body{display:flex;flex-direction:column;gap:14px;padding:10px var(--gutter) 20px}
+.wl-body h2{font-size:var(--fs-20)}
+.wl-rows{display:flex;flex-direction:column;border-top:1px solid #e8e4d9}
+.wl-row{display:grid;grid-template-columns:1fr 20px;gap:4px 10px;align-items:center;min-height:64px;padding:12px 2px;border:0;border-bottom:1px solid #e8e4d9;border-radius:0;background:none;color:var(--body);text-align:left;font:inherit}
+.wl-row .t{font:700 var(--fs-16)/1.55 var(--text);overflow-wrap:anywhere;word-break:auto-phrase}
+.wl-row small{grid-column:1;color:var(--muted);font-size:var(--fs-13)}
+.wl-row .w-arrow{grid-column:2;grid-row:1/3;color:var(--blue);font-weight:700}
+.wl-more{min-height:48px;border:1px solid var(--border);border-radius:16px;background:#fff;color:var(--body);font:700 var(--fs-16)/1.4 var(--heading)}
+@media(max-width:350px){.w-top .w-list{margin-right:8px;font-size:var(--fs-13)}.w-top:has(.w-list) span{font-size:var(--fs-12);gap:4px}.w-top:has(.w-list) :is(span,button){white-space:nowrap}}
