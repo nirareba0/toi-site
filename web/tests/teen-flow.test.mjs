@@ -82,7 +82,11 @@ async function walk(question, reply) {
   layout();
   // 終わりの画面から、同じ問いの全文へ（見る欄は、札で見せた問いから始まる）
   check(shown(doc.querySelectorAll('.endcard .btn-primary, .end-doors .btn, .end-reading .btn')).length===2, '終わりの画面の次の一歩は2つまで');
-  openRead(get('.end-doors [data-act=twatch]').dataset.wfirst);
+  const shownQ = get('.end-reading h3').textContent, shownId = get('.end-doors [data-act=twatch]').dataset.wfirst;
+  click('.end-doors [data-act=twatch]');
+  check(get('.wcard .wq').textContent.replace(/\s/g, '') === shownQ.replace(/\s/g, ''), '「みんなの問いを見る」は、札で見せた問いから始まる');
+  click('#bnav [data-tab=home]');
+  openRead(shownId);
   check(get('.others').textContent.includes(reply), '同じ問いの返事');
   // いまどこにいるか: 人の問いを読んでいる間は、下の「みんなの問い」が光る。下の欄は、つらいときの案内と運営の入口を残し、上の切り替えと二重の文字リンクは置かない
   const lit = () => [...doc.querySelectorAll('#bnav [aria-current=page]')].map(el => el.textContent.trim()).join();
