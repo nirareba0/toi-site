@@ -157,6 +157,6 @@ test("画面（index.html）: 入口の値は形を確かめてから覚える�
   const html = read("web/index.html");
   assert.ok(html.includes('m.cleanSrc(p.get("src"))'), "?src= を形を確かめずに覚えている");
   assert.ok(!/setItem\("toi\.src",p\.get\("src"\)\)/.test(html), "?src= の生の値を覚えている");
-  const i = html.indexOf('toast("80字までにしてね"); return; }'), j = html.indexOf('count("think");', i);
+  const i = html.indexOf('stepWarn("80字までにしてね"); return; }'), j = html.indexOf('count("think");', i);
   assert.ok(i > 0 && j > i && j - i < 80, "中高生の think が、字数の確かめより前にある");
 });

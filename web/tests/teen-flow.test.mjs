@@ -253,7 +253,7 @@ async function walk(question, reply) {
   strip = await mine('live');
   check(strip.textContent.includes('載った！'), '載った');
   strip = await mine('answered');
-  check(strip.textContent.includes('返事が届いています') && get('[data-open="m1:a1"]'), '公開一覧の範囲外にある自分の問いにも、承認済みの封筒が届く');
+  check(!strip && get('[data-open="m1:a1"]').textContent.includes('なんで自分の問いは、すぐ載らないんだろう'), '公開一覧の範囲外にある自分の問いにも、承認済みの封筒が届く');
   strip = await mine('held');
   check(strip.textContent.includes('今は載せません') && strip.querySelector('.crisis'), '載せないときは、理由と相談先をそのまま');
   strip = await mine('older-held');

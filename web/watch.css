@@ -37,26 +37,29 @@ body.watching,body.book-open{
 .time + .wbody .wtxt{white-space:normal;font-size:var(--fs-16);line-height:1.55}
 .wpeek:has(.excerpt + .excerpt) .wtxt{font-size:var(--fs-16);-webkit-line-clamp:3}
 .w-read,.w-stop,.w-actions button,.reading .watch-next{
-  width:100%;min-height:52px;padding:10px 14px;border:1.4px solid #aebac8;border-radius:14px;
+  width:100%;min-height:52px;padding:10px 14px;border:1.4px solid #aebac8;border-radius:12px;
   display:flex;align-items:center;justify-content:center;gap:10px;background:white;
   font:700 var(--fs-16)/1.5 var(--heading);
 }
 .wbody .w-read{background:var(--body);color:white;border-color:var(--body);position:relative}
 .w-read svg{width:21px;height:21px}
-.w-read span:last-child{position:absolute;right:18px;font:22px/1 var(--text)}
+.w-read span:last-child{position:absolute;right:18px;font:var(--fs-20)/1 var(--text)}
 .w-actions{display:grid;gap:10px}
 .w-actions .watch-next,.reading .watch-next{
   margin:0;display:grid;grid-template-columns:68px 1fr 23px;text-align:left;gap:12px;flex-direction:row;
   padding:10px 12px;box-shadow:none;border-color:#aebac8;
 }
-.watch-next .landscape{border-radius:7px;height:56px}
+.watch-next .landscape{border-radius:4px;height:56px}
 .watch-next small{display:block;color:var(--blue);font:700 var(--fs-13)/1.4 var(--heading);margin-bottom:2px}
 .watch-next .t{display:block;font:700 var(--fs-16)/1.45 var(--text)}
-.w-arrow{font:22px/1 var(--text)}
+.w-arrow{font:var(--fs-20)/1 var(--text)}
 .w-actions .last,.reading .last{display:flex;text-align:center}
 .whelp{color:var(--muted);text-align:center;font-size:var(--fs-13);padding:7px 0}
 .wend{justify-content:center;text-align:center;gap:12px;padding-bottom:30px}
 .wend .landscape{margin-bottom:18px}
+.wend h2{font-size:var(--fs-24)}
+.wend.wait{padding-top:24px}
+.wend .offline{margin:0 var(--gutter)}
 .wend .w-actions{margin-top:18px}
 .wend .why{margin:0 var(--gutter)}
 .wcard>.crisis,.reading>.crisis{margin:12px var(--gutter)}
@@ -85,7 +88,7 @@ body.watching,body.book-open{
 .books summary{min-height:44px;cursor:pointer;display:flex;align-items:center;text-decoration:underline}
 :is(.w-actions,.pages) button[hidden]{display:none}
 button.teen-opening.w-closed{display:flex;align-items:center;gap:12px;padding:12px;background:white;border-radius:16px;border:1px solid var(--border);box-shadow:none;font-weight:700;margin:0}
-.w-closed .landscape{width:23%;height:52px;border-radius:9px}
+.w-closed .landscape{width:23%;height:52px;border-radius:12px}
 .w-closed .go{margin-left:auto;background:none;padding:0;color:var(--blue)}
 .w-letter .w-break{display:block;height:.7em;white-space:normal}
 .reading .w-top .w-stop{width:auto;min-height:44px;padding:0 6px;font-size:var(--fs-14);color:var(--body)}
@@ -105,7 +108,7 @@ button.teen-opening.w-closed{display:flex;align-items:center;gap:12px;padding:12
 .reading .spread{display:grid;grid-template-columns:1fr 29%;text-align:left;align-items:center;padding:16px var(--gutter);gap:4px 10px}
 .reading .w-theme{align-self:end}
 .reading .spread .wq{margin:0;align-self:start;grid-column:1;line-height:1.5;word-break:auto-phrase;text-wrap:balance}
-.reading .spread>.landscape{grid-column:2;grid-row:1/3;height:auto;aspect-ratio:1.28;align-self:center;border-radius:10px;box-shadow:0 0 0 2px #ffffff85}
+.reading .spread>.landscape{grid-column:2;grid-row:1/3;height:auto;aspect-ratio:1.28;align-self:center;border-radius:12px;box-shadow:0 0 0 2px #ffffff85}
 @media(max-width:350px){
   button.teen-opening.w-closed{font-size:14px;gap:7px}
 }

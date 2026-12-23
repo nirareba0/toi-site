@@ -6,3 +6,4 @@ import "./counts.test.mjs";
 import "./experiments.test.mjs";
 import "./watch.test.mjs";
 import "./teen-flow.test.mjs";
+import "./quality.test.mjs";
