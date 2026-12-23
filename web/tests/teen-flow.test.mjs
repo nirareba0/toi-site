@@ -36,6 +36,8 @@ async function walk(question, reply) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // 1問を読むページを、見る欄を通らずに開く（終わりの画面からの入口は「みんなの問いを見る」1つにした。その行き先は watch のテストで見る）
+  const openRead = id => { const b = doc.createElement('button'); b.dataset.next = id; b.dataset.nkind = 'teen'; get('#app').append(b); b.click(); };
   const shown = list => [...list].filter(el => el.getBoundingClientRect().height);
   for (let i = 0; i < 100 && !get('.teen-opening'); i++) await pause(25);
   const layout = () => {
@@ -78,7 +80,9 @@ async function walk(question, reply) {
   check(!get('#app').innerText.includes('確認中の返事'), '未承認の返事を出さない');
   check(!get('#app').textContent.includes('切手'), '書いた日のごほうび');
   layout();
-  click('.end-reading [data-next]');
+  // 終わりの画面から、同じ問いの全文へ（見る欄は、札で見せた問いから始まる）
+  check(shown(doc.querySelectorAll('.endcard .btn-primary, .end-doors .btn, .end-reading .btn')).length===2, '終わりの画面の次の一歩は2つまで');
+  openRead(get('.end-doors [data-act=twatch]').dataset.wfirst);
   check(get('.others').textContent.includes(reply), '同じ問いの返事');
   // いまどこにいるか: 人の問いを読んでいる間は、下の「みんなの問い」が光る。下の欄は、つらいときの案内と運営の入口を残し、上の切り替えと二重の文字リンクは置かない
   const lit = () => [...doc.querySelectorAll('#bnav [aria-current=page]')].map(el => el.textContent.trim()).join();
@@ -282,7 +286,9 @@ async function walk(question, reply) {
   click('[data-fin=keep]');
   for (let i=0; i<100 && !get('.end-reading'); i++) await pause(25);
   check(get('.end-reading').textContent.includes(reply) && get('.end-reading').textContent.includes('練習の時間も好き') && !get('.end-reading').textContent.includes('確認中の返事'), '書いたあとに違う立場の承認済みの返事を並べる');
-  click('.end-reading [data-next]');
+  // 終わりの画面から、同じ問いの全文へ（見る欄は、札で見せた問いから始まる）
+  check(shown(doc.querySelectorAll('.endcard .btn-primary, .end-doors .btn, .end-reading .btn')).length===2, '終わりの画面の次の一歩は2つまで');
+  openRead(get('.end-doors [data-act=twatch]').dataset.wfirst);
   check(get('.tbq .others').children.length===3, '開いた先は全員分');
   check(get('.tbq .nextq').textContent.includes('学校・勉強'), '次に進む分野が開く前から分かる');
   layout();

@@ -737,7 +737,7 @@ function aiBlock(v,opt){ opt=opt||{};
 // 畳んだ形: 名前と、わかれ目の1行だけ見せる。開くと aiBlock
 function aiFold(v,opt){ return '<details class="aiv-fold"><summary><span class="subhead">古典の言葉（AI が選んだ）</span><b>'+v.voices.map(x=>esc(x.name)).join("・")+'</b>'+(v.axis?'<span class="ax"><span class="aiv-label">わかれ目（AI）</span>'+esc(v.axis)+'</span>':'')+'<span class="open">読む</span></summary>'+aiBlock(v,opt)+'</details>'; }
 // 読みこめなかったとき: 何が起きたか・いまできること・その場で読み直すボタンを1枚に（N8）。見る欄では、欄の中に置く
-const offlineMsg=()=>SV.error?'<div class="offline" role="status"><p>'+(S.entry==="teen"?'<b>つながらない。</b>みんなの問いは、つながったら読める。いまは書ける。':'<b>つながりませんでした。</b>いま、問いを読みこめません。書きかけは残っています。')+'</p><button type="button" class="btn btn-secondary" data-act="reload">もう一度読みこむ</button></div>':'';
+const offlineMsg=()=>SV.error?'<div class="offline" role="status"><p>'+(S.entry==="teen"?'<b>つながらない。</b>みんなの問いは、つながったら読める。書くのは、いまもできる。':'<b>つながりませんでした。</b>いま、問いを読みこめません。書きかけは残っています。')+'</p><button type="button" class="btn btn-secondary" data-act="reload">もう一度読みこむ</button></div>':'';
 
 // 入口の指定（?e=teen&feel=nande&src=… 。#teen・#teen-nande・#adult-b・#staff でも入れる）
 // 前の画面の行き先も受ける: #question/<id>（LINE・検索のページ）→ その問い／#adults → 大人／#notes（中高生のノート・答えが載った知らせ）→ 前の画面
@@ -883,7 +883,7 @@ let teenEnd=null; // 終わりの1画面（しまった・届けた・運営に�
 function copyText(s,msg){ try{ navigator.clipboard.writeText(s).then(()=>toast(msg),()=>toast("コピーできませんでした。長押しで選んでください")); }catch(e){ toast("コピーできませんでした。長押しで選んでください"); } }
 function teenEndView(){
   const e=teenEnd; let h='<section class="endcard">';
-  h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.kind==="sent"?'問いをポストに入れた。':'きょうの問い、ノートにしまった。')+'</h2><p class="bigq">'+esc(e.q)+'</p>'+(e.ans?'<p class="help" style="margin:0">そのときの答え: '+esc(e.ans)+'</p>':'');
+  h+='<h2 class="stephead" id="endTitle" tabindex="-1">'+(e.kind==="sent"?'問いをポストに入れた。':'きょうの問い、ノートにしまった。')+'</h2><p class="bigq">'+esc(e.q)+'</p>'+(e.ans?'<p class="help" style="margin:0">自分の答え: '+esc(e.ans)+'</p>':'');
   if(e.kind==="sent"){
     // 1画面目に次の問いが入るように、待ち方は1行に。ホーム画面と知らせの案内は畳んで下へ（12-04）
     h+='<p class="help" style="margin:0"><b>確かめてから載る。返事は、大人が考えて書くので何日もかかる。</b>来たら、この端末の「ノート」に封筒が届く。見に来なくてもいい。</p>';
@@ -904,8 +904,7 @@ function teenEndView(){
     const pair=second?[replies[0],second]:replies;
     h+='<section class="card end-reading"><span class="eyebrow">ほかの人の問い'+(e.nextWhy?'　'+esc(e.nextWhy):'')+'</span><h3>'+esc(q.text)+'</h3>'+
       pair.map((r,i)=>'<div class="other"'+(i?'':' data-view="'+q.id+'"')+'><b>'+esc(r.from)+'の返事</b>'+esc(r.text)+'</div>').join("")+
-      (replies.length===1&&!aiOf(q)?'<i class="rd-end" data-rd="'+q.id+'" aria-hidden="true"></i>':'')+
-      '<button type="button" class="btn btn-secondary" data-next="'+q.id+'" data-nkind="teen">この問いを開く →</button></section>';
+      (replies.length===1&&!aiOf(q)?'<i class="rd-end" data-rd="'+q.id+'" aria-hidden="true"></i>':'')+'</section>';
   }
   h+='<button type="button" class="btn btn-secondary" data-act="endHome">きょうはここまで</button>';
   if(e.kind==="sent") h+='<details class="why"><summary>返事が来たら、知らせを受け取る</summary>ホーム画面に置いて「知らせを受け取る」を許可すると、届いたときに知らせが来る（中身は出ない）。'+
@@ -982,7 +981,7 @@ function teenHome(){
   if(unopened) h+=envSec();
   h+=mineSec();
   h+=teenOpening(true,false,unopened);
-  h+='<button type="button" class="choice" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><b>気持ちから「なんで？」を書く</b></button>';
+  if(!unopened) h+='<button type="button" class="choice" data-tab="feel"><img src="'+F("thinking_face")+'" alt=""><b>気持ちから「なんで？」を書く</b></button>';
   if(!unopened) h+=rvH;
   if(envs.length&&!unopened) h+=envSec();
   if(unopened) h+=rvH;
@@ -992,8 +991,7 @@ function teenHome(){
       '<span class="art"><img src="'+F(r.opened?"env_open":"env_closed")+'" alt=""></span><span class="env-b"><span class="help">あなたの問い</span><b class="env-q">'+esc(q.text)+'</b><span class="env-f"><span class="from">'+esc(r.from)+'の返事</span><span class="go">'+(r.opened?'もう一度読む':'ひらく')+' →</span></span></span>'+
       (r.thanked?'<img class="thx" src="'+ICONS[r.thanked].src+'" alt="お礼を送りました">':'')+'</button>').join("")+'</div></section>';
   }
-  h+='<section class="sec" id="noteSec"><h2>じぶんノート</h2><p class="help">この端末の中だけに残る。ブラウザの設定や、しばらく開かないことで消えることがある。</p>'+
-    (memoFor?'<button type="button" class="btn-link" style="align-self:flex-start" data-waitmemo="'+esc(memoFor)+'">待っている今の気持ちをメモする</button>':'');
+  h+='<section class="sec" id="noteSec"><h2>じぶんノート</h2><p class="help">この端末の中だけに残る。ブラウザの設定や、しばらく開かないことで消えることがある。</p>';
   if(S.teenNotes.length){
     const above=n=>n.sent&&n.ans&&mine.some(q=>q.text===n.q);
     h+='<div class="list">'+S.teenNotes.slice().reverse().map(n=>
@@ -1002,6 +1000,7 @@ function teenHome(){
       '<span class="t">'+(above(n)?'<span class="help" style="margin:0;display:block">「'+esc(head({text:n.q},9))+'」への自分の答え</span>'+esc(n.ans):n.read?'<span class="help" style="margin:0;display:block">読んだ問い</span>'+esc(n.read):esc(n.q))+'</span>'+(n.ans&&!(above(n)&&!n.again)?'<span class="help">'+(n.again?esc(ago(n))+'の答え: ':'そのときの自分の答え: ')+esc(n.ans)+'</span>':'')+(n.again?'<span class="help"><b>'+esc(ago(n.again))+'の答え:</b> '+esc(n.again.ans)+'</span>':'')+(n.own?'<span class="help">読んで思ったこと: '+esc(n.own)+'</span>':'')+
       '<span style="text-align:right"><button type="button" class="btn-link" data-delnote="'+n.id+'">消す</button></span></div></div>').join("")+'</div>';
   } else h+='<p class="help">まだありません。</p>';
+  if(memoFor) h+='<button type="button" class="btn-link" style="align-self:flex-start" data-waitmemo="'+esc(memoFor)+'">待っている今の気持ちをメモする</button>';
   h+='</section>';
   return h;
   // 届けた問いのようす（確かめています → 載った！ → 返事が届いています／今は載せません）。前は画面のいちばん下にあって、2回目に開いても「また開く理由」が見えなかった。
@@ -1096,7 +1095,7 @@ function teenFlow(){
       '<div class="prompt"><label for="sendQ">できた問い（ここで直せる）</label><textarea class="box qedit" id="sendQ" maxlength="120" rows="'+Math.max(2,Math.min(6,Math.ceil(t.q.length/13)))+'" aria-describedby="sendNote">'+esc(t.q)+'</textarea>'+
       '<p id="sendNote" class="help" style="margin:0">載るのは、この1文だけ。だれでも読める。名前・学校・だれかの名前が入っていたら、ここで消してね。</p>'+
       '<p class="warn" id="sendWarn"'+(t.warn?'':' hidden')+'>'+esc(t.warn||"")+'</p></div>'+
-      (t.ans?'<p class="help" style="margin:0">'+(t.feel==="nande"?'あなたの予想':'あなたの答え')+'（届かない）　'+esc(t.ans)+'</p>':'');
+      (t.ans?'<p class="help" style="margin:0">'+(t.feel==="nande"?'あなたの予想':'あなたの答え')+'（だれにも見えない）　'+esc(t.ans)+'</p>':'');
     h+='<div id="crisisSlot">'+(flag?crisisCard():'')+'</div>';
     // 重い気持ち（かなしい・ふあん・つかれた）から来たら、問いができた1枚のすぐ下にも話せるところを置く（12-14 本人「おすすめで」。強さの段を外して、強さが上がったときのきっかけが無くなったため）。
     // id は下の flowSoft と同じにして、2つ出さない。危ない言葉で大きいカードが出たら updateCrisisSlot が隠す
@@ -1708,12 +1707,13 @@ function adultView(){
   }
   const plain=aRun.why==="rm"||aRun.why==="manual", pick=aRun.why==="pick";
   const label={back:'1つ前に戻った問い',stop:'この問いで止めました',lap:'ひとまわりしました。この問いで止まっています',think:'この問いで止めました'}[aRun.why]||'';
-  const hasDraft=hasDraftQ(q.id);
+  const hasDraft=hasDraftQ(q.id), direct=pick&&!hasDraft;
+  const saveBtn=c=>'<button type="button" class="'+c+'" data-save="'+q.id+'" aria-pressed="'+saved+'">'+(saved?'とっておいた ✓':'とっておく')+'</button>';
   // 「考えてみる」は流れている札と同じ右に置く。「次の問い →」は流れを始めない。流しはじめるのは「流れで見る」だけ
   h+='<section class="sec"><span class="eyebrow">'+(plain||pick?'今日の問い':'止めた問い')+(pick?'':' <span style="color:var(--muted)">'+(cardIdx()+1)+' / '+n+'</span>')+'</span><div class="paper card qcard">'+(label?'<span class="nudge">'+label+'</span>':'')+'<div class="qslot">'+qSlot(q)+'</div>'+
      (hasDraft?'<p class="help" style="margin:0">前に書いたメモがあります。「考えてみる」で続きから。</p>':'')+
-     '<div class="qnav2"><button type="button" class="btn btn-secondary" data-save="'+q.id+'" aria-pressed="'+saved+'">'+(saved?'とっておいた ✓':'とっておく')+'</button><button type="button" class="btn btn-primary" data-think="'+q.id+'">考えてみる</button></div>'+
-     '<div class="qmore">'+(pick?'<button type="button" class="btn-link" data-act="aplay">← 一覧にもどる</button>'+(hasDraft?'':'<button type="button" class="btn-link" data-think="'+q.id+'" data-direct="1">メモなしで返事を書く</button>'):'<button type="button" class="btn-link" data-act="aprev">← ひとつ前</button><button type="button" class="btn-link" data-act="anext">次の問い →</button>')+'</div>'+
+     '<div class="qnav2">'+(direct?'<button type="button" class="btn btn-secondary" data-think="'+q.id+'" data-direct="1">すぐ返事を書く</button>':saveBtn('btn btn-secondary'))+'<button type="button" class="btn btn-primary" data-think="'+q.id+'">考えてみる</button></div>'+
+     '<div class="qmore">'+(pick?'<button type="button" class="btn-link" data-act="aplay">← 一覧にもどる</button>'+(direct?saveBtn('btn-link'):''):'<button type="button" class="btn-link" data-act="aprev">← ひとつ前</button><button type="button" class="btn-link" data-act="anext">次の問い →</button>')+'</div>'+
      '</div>';
   if(aRun.homeNow==="save") h+=homeCard("save");
   // 応える側では、AI の視点は書いたあとに見せる（書く前に古典を読むと「これ以上言えない」になる・12-03 本人「おすすめでいいよ」）。人の考えは「先に読む」で畳む
